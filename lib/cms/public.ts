@@ -1,9 +1,11 @@
 export type HomepageSection = {
   slug: string;
+  eyebrow?: string | null;
   title: string | null;
   description: string | null;
   button_label: string | null;
   button_href: string | null;
+  tagline?: string | null;
   image_src: string | null;
   enabled: boolean;
 };

@@ -5,20 +5,38 @@ import { cn } from "@/lib/utils";
 
 export function SiteLogo({
   className,
+  imageSrc = "/images/prokrate-international-logo.png",
+  imageWidth = 2657,
+  imageHeight = 768,
+  tagline,
 }: {
   className?: string;
+  imageSrc?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  tagline?: string;
 }) {
   return (
-    <Link href="/" className={cn("flex min-w-0 items-center", className)}>
-      <Image
-        src="/images/prokrate-international-logo.png"
-        alt="Prokrate International Trading Corporation"
-        width={2657}
-        height={768}
-        unoptimized
-        priority
-        className="h-11 w-auto object-contain sm:h-12"
-      />
+    <Link
+      href="/"
+      className={cn("flex min-w-0 items-center", tagline && "flex-col", className)}
+    >
+      <span className="flex min-w-0 items-center justify-center">
+        <Image
+          src={imageSrc}
+          alt="Prokrate International Trading Corporation"
+          width={imageWidth}
+          height={imageHeight}
+          unoptimized
+          priority
+          className="h-11 w-auto object-contain sm:h-12"
+        />
+      </span>
+      {tagline ? (
+        <span className="mt-1 whitespace-nowrap text-[7px] font-semibold tracking-[0.13em] text-[#3a2a22] sm:text-[9px] sm:tracking-[0.16em]">
+          {tagline}
+        </span>
+      ) : null}
     </Link>
   );
 }

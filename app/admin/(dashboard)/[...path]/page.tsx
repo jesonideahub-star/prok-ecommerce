@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 
 import { EntityManager } from "@/components/admin/entity-manager";
+import { HomepageCategoriesManager } from "@/components/admin/homepage-categories-manager";
+import { HomepageContentManager } from "@/components/admin/homepage-content-manager";
+import { HomepageLimitedOfferManager } from "@/components/admin/homepage-limited-offer-manager";
 import { HomepageProductManager } from "@/components/admin/homepage-product-manager";
 import { MediaLibraryPage } from "@/components/admin/media-library-page";
 import { NavigationMenuManager } from "@/components/admin/navigation-menu-manager";
@@ -25,6 +28,18 @@ export default async function AdminContentPage({
         initialFolder="homepage"
       />
     );
+  }
+
+  if (route === "homepage/categories") {
+    return <HomepageCategoriesManager />;
+  }
+
+  if (route === "homepage/content") {
+    return <HomepageContentManager />;
+  }
+
+  if (route === "homepage/limited-offer") {
+    return <HomepageLimitedOfferManager />;
   }
 
   if (route === "homepage/packages") {

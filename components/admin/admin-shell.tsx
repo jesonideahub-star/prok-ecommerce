@@ -36,6 +36,9 @@ const nav = [
     children: [
       { href: "/admin/homepage/sliders", label: "Sliders" },
       { href: "/admin/homepage/sections", label: "Sections" },
+      { href: "/admin/homepage/categories", label: "Categories" },
+      { href: "/admin/homepage/content", label: "Training, Marcafé & News" },
+      { href: "/admin/homepage/limited-offer", label: "Limited Offer" },
       { href: "/admin/homepage/images", label: "Images" },
       { href: "/admin/homepage/packages", label: "Packages" },
       { href: "/admin/homepage/top-sellers", label: "Top Sellers" },

@@ -314,7 +314,13 @@ export function SiteHeader() {
       </div>
 
       <div className="mx-auto flex items-center justify-between gap-4 px-4 py-3 sm:px-6 xl:hidden">
-        <SiteLogo className="min-w-0 shrink-0 [&_img]:h-10 sm:[&_img]:h-11 lg:[&_img]:h-12" />
+        <SiteLogo
+          imageSrc="/images/logo-prokrate.png"
+          imageWidth={457}
+          imageHeight={124}
+          tagline="GOOD COFFEE. GREATER POSSIBILITIES."
+          className="min-w-0 shrink-0 [&_img]:h-12 sm:[&_img]:h-14"
+        />
         <button
           type="button"
           className="inline-flex size-11 items-center justify-center rounded-full text-[#3a2a22] hover:bg-[#FFF3F4] hover:text-[#D7192D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D7192D]"
@@ -328,7 +334,13 @@ export function SiteHeader() {
       </div>
 
       <div className="mx-auto hidden h-[112px] max-w-[1900px] items-center justify-between gap-8 px-8 xl:flex">
-        <SiteLogo className="w-[300px] shrink-0 [&_img]:h-[76px]" />
+        <SiteLogo
+          imageSrc="/images/logo-prokrate.png"
+          imageWidth={457}
+          imageHeight={124}
+          tagline="GOOD COFFEE. GREATER POSSIBILITIES."
+          className="w-[350px] shrink-0 [&_img]:h-[78px]"
+        />
         <SearchForm large className="flex-1 max-w-[1000px]" />
         <div className="flex shrink-0 items-center gap-6">
           <Link

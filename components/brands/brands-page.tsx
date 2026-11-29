@@ -7,17 +7,10 @@ import {
   ArrowRight,
   ChevronDown,
   Coffee,
-  Utensils,
-  Wrench,
 } from "lucide-react";
 
 import { CatalogAd } from "@/components/ads/catalog-ad";
 import { createClient } from "@/lib/supabase/client";
-import {
-  brandCatalog,
-  brandLogos,
-  brandSlug,
-} from "@/lib/site";
 import {
   type CarouselApi,
   Carousel,
@@ -26,7 +19,23 @@ import {
 } from "@/components/ui/carousel";
 
 type SortKey = "default" | "az" | "za";
-type BrandProduct = { name: string; brand: string; src: string };
+type BrandProduct = {
+  id: string;
+  name: string;
+  slug: string;
+  brand: string;
+  brandSlug: string | null;
+  category: string;
+  image_src: string | null;
+};
+type BrandProductRow = {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  image_src: string | null;
+  brands: { name: string; slug: string }[] | null;
+};
 type BrandLogoRecord = {
   id: string;
   name: string;
@@ -35,96 +44,6 @@ type BrandLogoRecord = {
   sort_order: number;
 };
 type BrandLogoImage = Omit<BrandLogoRecord, "logo_src"> & { logo_src: string };
-const imageExtensions = /\.(avif|gif|jpe?g|png|webp)$/i;
-const didiesseViewSuffix = /\s+(FR|LAT\s+(?:DX|SX)|TREQUA)$/i;
-
-function didiesseProductGroup(name: string) {
-  return name.replace(didiesseViewSuffix, "").trim();
-}
-
-function didiesseImagePriority(name: string) {
-  if (/\s+FR$/i.test(name)) return 0;
-  if (didiesseProductGroup(name) === name) return 1;
-  return 2;
-}
-
-function groupDidiesseProducts(products: BrandProduct[]) {
-  const grouped = new Map<string, BrandProduct>();
-
-  for (const product of products) {
-    const name = didiesseProductGroup(product.name);
-    const key = brandSlug(name);
-    const existing = grouped.get(key);
-
-    if (
-      !existing ||
-      didiesseImagePriority(product.name) < didiesseImagePriority(existing.name)
-    ) {
-      grouped.set(key, { ...product, name });
-    }
-  }
-
-  return [...grouped.values()];
-}
-
-function brandLabelFromSlug(slug?: string) {
-  if (!slug) return undefined;
-  if (slug === "didiesse") return "Didiesse";
-  return brandLogos.find((brand) => brandSlug(brand.name) === slug)?.name;
-}
-
-const productCategories = [
-  {
-    title: "Espresso Machines",
-    description: "Performance in every cup.",
-    label: "View Machines",
-    href: "/espresso-machines",
-    src: "/images/product-la-nuova-era-altea-root.png",
-    alt: "La Nuova Era espresso machine",
-    imageClass: "object-contain p-1",
-    icon: Coffee,
-  },
-  {
-    title: "Grinders",
-    description: "Precision grinding for superior taste.",
-    label: "View Grinders",
-    href: "/grinders",
-    src: "/images/product-eureka-bravo.png",
-    alt: "Eureka coffee grinder",
-    imageClass: "object-contain p-1",
-    icon: Wrench,
-  },
-  {
-    title: "Coffee",
-    description: "Exceptional beans for extraordinary coffee.",
-    label: "View Coffee",
-    href: "/coffee",
-    src: "/images/product-marcafe-classico.png",
-    alt: "Marcafé coffee beans",
-    imageClass: "object-contain p-1",
-    icon: Coffee,
-  },
-  {
-    title: "Flavours & Sauces",
-    description: "Add flavour to your creations.",
-    label: "View Flavours",
-    href: "/flavours",
-    src: "/images/syrup-irish-cream.png",
-    alt: "Catcher Gourmet flavour syrup",
-    imageClass: "object-contain p-1",
-    icon: Utensils,
-  },
-  {
-    title: "Pulycaff",
-    description: "Professional coffee equipment cleaning solutions.",
-    label: "View Pulycaff",
-    href: "/cleaning-solution",
-    src: "/images/puly-caff-plus-nsf.png",
-    alt: "Puly Caff coffee equipment cleaner",
-    imageClass: "object-contain p-1",
-    icon: Wrench,
-  },
-] as const;
 
 export function BrandsPage({ brand }: { brand?: string }) {
   const [sort, setSort] = useState<SortKey>("default");
@@ -133,13 +52,13 @@ export function BrandsPage({ brand }: { brand?: string }) {
   const [brandBoardLogos, setBrandBoardLogos] = useState<BrandLogoImage[]>([]);
   const [isLoadingBrandLogos, setIsLoadingBrandLogos] = useState(true);
   const [brandLogoLoadError, setBrandLogoLoadError] = useState<string | null>(null);
-  const [didiesseProducts, setDidiesseProducts] = useState<BrandProduct[]>([]);
-  const [isLoadingDidiesse, setIsLoadingDidiesse] = useState(false);
-  const [didiesseLoadError, setDidiesseLoadError] = useState<string | null>(null);
+  const [products, setProducts] = useState<BrandProduct[]>([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const [productLoadError, setProductLoadError] = useState<string | null>(null);
   const selectedBrand =
     brandBoardLogos.find((item) => item.slug === brand)?.name ??
-    brandLabelFromSlug(brand);
-  const isDidiesse = brand === brandSlug("didiesse");
+    products.find((item) => item.brandSlug === brand)?.brand ??
+    brand?.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -196,81 +115,66 @@ export function BrandsPage({ brand }: { brand?: string }) {
   }, []);
 
   useEffect(() => {
-    if (!isDidiesse) return;
-
     let active = true;
-    async function loadDidiesseProducts() {
-      setIsLoadingDidiesse(true);
-      setDidiesseLoadError(null);
+
+    async function loadProducts() {
+      setIsLoadingProducts(true);
+      setProductLoadError(null);
       try {
-        const bucket = createClient().storage.from("Espresso_Machines");
+        const supabase = createClient();
+        const rows: BrandProductRow[] = [];
+        const pageSize = 1000;
 
-        async function listDirectory(path: string) {
-          const entries = [];
-          const limit = 1000;
+        for (let from = 0; ; from += pageSize) {
+          const { data, error } = await supabase
+            .from("products")
+            .select("id, name, slug, category, image_src, brands(name, slug)")
+            .eq("status", "published")
+            .order("name", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, from + pageSize - 1);
 
-          for (let offset = 0; ; offset += limit) {
-            const { data, error } = await bucket.list(path, {
-              limit,
-              offset,
-              sortBy: { column: "name", order: "asc" },
-            });
-            if (error) throw error;
-            entries.push(...(data ?? []));
-            if (!data || data.length < limit) break;
-          }
-
-          return entries;
+          if (error) throw error;
+          rows.push(...((data ?? []) as BrandProductRow[]));
+          if (!data || data.length < pageSize) break;
         }
 
-        async function walk(path: string): Promise<BrandProduct[]> {
-          const entries = await listDirectory(path);
-          const products: BrandProduct[] = [];
+        if (!active) return;
 
-          for (const entry of entries) {
-            const objectPath = `${path}/${entry.name}`;
-            if (entry.id === null) {
-              products.push(...(await walk(objectPath)));
-              continue;
-            }
-            if (!imageExtensions.test(entry.name)) continue;
-
-            products.push({
-              name: entry.name.replace(imageExtensions, "").replace(/[_-]+/g, " ").trim(),
-              brand: "Didiesse",
-              src: bucket.getPublicUrl(objectPath).data.publicUrl,
-            });
-          }
-
-          return products;
-        }
-
-        const products = await walk("Didiesse");
-        if (active) setDidiesseProducts(products);
+        setProducts(
+          rows.map((product) => {
+            const productBrand = product.brands?.[0];
+            return {
+              id: product.id,
+              name: product.name,
+              slug: product.slug,
+              category: product.category,
+              image_src: product.image_src,
+              brand: productBrand?.name ?? "Unbranded",
+              brandSlug: productBrand?.slug ?? null,
+            };
+          })
+        );
       } catch (error) {
-        console.error("Unable to load Didiesse products from the Espresso_Machines bucket.", error);
+        console.error("Unable to load public products from the products table.", error);
         if (active) {
-          setDidiesseLoadError(
-            "Didiesse products could not be loaded from the Espresso_Machines bucket. Please try again later."
-          );
+          setProductLoadError("Products could not be loaded from the products table.");
         }
       } finally {
-        if (active) setIsLoadingDidiesse(false);
+        if (active) setIsLoadingProducts(false);
       }
     }
 
-    void loadDidiesseProducts();
+    void loadProducts();
     return () => {
       active = false;
     };
-  }, [isDidiesse]);
+  }, []);
 
   const items = useMemo(() => {
-    const next: BrandProduct[] = isDidiesse
-      ? groupDidiesseProducts(didiesseProducts)
-      : brand
-      ? brandCatalog.filter((item) => brandSlug(item.brand) === brand)
-      : [...brandCatalog];
+    const next = brand
+      ? products.filter((item) => item.brandSlug === brand)
+      : [...products];
 
     if (sort === "az") {
       next.sort((a, b) => a.name.localeCompare(b.name));
@@ -279,20 +183,11 @@ export function BrandsPage({ brand }: { brand?: string }) {
       next.sort((a, b) => b.name.localeCompare(a.name));
     }
     return next;
-  }, [brand, didiesseProducts, isDidiesse, sort]);
+  }, [brand, products, sort]);
 
   return (
     <main className="flex-1 overflow-hidden bg-[#fff7f5] text-[#30231e]">
-      <section className="relative isolate min-h-[245px] overflow-hidden border-b border-[#f2b9bc] sm:min-h-[270px]">
-        <Image
-          src="/images/hero-slayer-steam.png"
-          alt="A Slayer espresso machine showcased for café professionals"
-          fill
-          priority
-          className="object-cover object-[75%_52%]"
-          sizes="100vw"
-        />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(255,244,245,.99)_0%,rgba(255,244,245,.98)_42%,rgba(255,244,245,.9)_56%,rgba(255,244,245,.38)_75%,rgba(255,244,245,.04)_92%)]" />
+      <section className="relative isolate min-h-[245px] overflow-hidden border-b border-[#f2b9bc] bg-[linear-gradient(112deg,#fff1f2_0%,#fff8f4_54%,#ffe8e6_100%)] sm:min-h-[270px]">
         <div className="absolute -left-16 top-1/2 size-[340px] -translate-y-1/2 rounded-full border-[34px] border-[#ed1740]/10" />
         <div className="relative mx-auto flex min-h-[245px] max-w-[1280px] items-center px-5 py-7 sm:min-h-[270px] sm:px-8 lg:px-10">
           <div className="max-w-[570px]">
@@ -409,13 +304,13 @@ export function BrandsPage({ brand }: { brand?: string }) {
             </div>
           </div>
 
-          {isLoadingDidiesse ? (
+          {isLoadingProducts ? (
             <p role="status" className="mt-8 rounded-[20px] border border-[#f2ded7] bg-white/80 p-6 text-sm text-[#5d514b]">
-              Loading all Didiesse products…
+              Loading products…
             </p>
-          ) : didiesseLoadError ? (
+          ) : productLoadError ? (
             <p role="alert" className="mt-8 rounded-[20px] border border-[#f2ded7] bg-white/80 p-6 text-sm text-[#5d514b]">
-              {didiesseLoadError}
+              {productLoadError}
             </p>
           ) : items.length ? (
             <>
@@ -425,23 +320,33 @@ export function BrandsPage({ brand }: { brand?: string }) {
               <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
                 {items.map((item, index) => (
                   <article
-                    key={`${item.brand}-${item.name}`}
+                    key={item.id}
                     className="flex aspect-[3/4] flex-col overflow-hidden rounded-[18px] border border-[#f0dfd7] bg-white shadow-[0_8px_24px_rgba(114,39,35,.05)]"
                   >
                     <div className="relative min-h-0 flex-1">
-                      <Image
-                        src={item.src}
-                        alt={`${item.name} from ${item.brand}`}
-                        fill
-                        preload={index < 5}
-                        className="object-contain p-3 pt-6"
-                        sizes="(min-width: 1024px) 18vw, (min-width: 640px) 30vw, 45vw"
-                      />
+                      {item.image_src ? (
+                        <Image
+                          src={item.image_src}
+                          alt={`${item.name} from ${item.brand}`}
+                          fill
+                          preload={index < 5}
+                          className="object-contain p-3 pt-6"
+                          sizes="(min-width: 1024px) 18vw, (min-width: 640px) 30vw, 45vw"
+                        />
+                      ) : (
+                        <div className="flex size-full flex-col items-center justify-center gap-2 bg-[#fff7f5] text-[#b8a49a]">
+                          <Coffee aria-hidden="true" className="size-8" />
+                          <span className="text-xs">Image unavailable</span>
+                        </div>
+                      )}
                     </div>
                     <p className="px-4 pb-2 text-[10px] font-semibold tracking-[0.12em] text-[#b20f26] uppercase">
                       {item.brand}
                     </p>
-                    <p className="px-4 pb-5 text-[15px] text-[#463b35]">{item.name}</p>
+                    <p className="px-4 pb-1 text-[15px] text-[#463b35]">{item.name}</p>
+                    <p className="px-4 pb-4 text-xs capitalize text-[#8b7b72]">
+                      {item.category.replaceAll("_", " ")}
+                    </p>
                   </article>
                 ))}
               </div>
@@ -451,50 +356,6 @@ export function BrandsPage({ brand }: { brand?: string }) {
               No products listed for {selectedBrand ?? "this collection"} yet.
             </p>
           )}
-      </section>
-
-      <section className="mx-auto max-w-[1280px] px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <div className="mb-2 flex items-center justify-center gap-3 sm:gap-4">
-          <span className="h-px flex-1 bg-[#e55563]" />
-          <h2 className="text-center text-base font-bold tracking-[0.08em] text-[#d0122d] uppercase sm:text-lg">
-            Our Products
-          </h2>
-          <span className="h-px flex-1 bg-[#e55563]" />
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {productCategories.map((category) => {
-            const Icon = category.icon;
-            return (
-              <Link
-                key={category.title}
-                href={category.href}
-                className="group relative flex h-[142px] overflow-hidden rounded-[16px] border border-[#f2d8d6] bg-[#ffe8e8] transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(114,39,35,.12)]"
-              >
-                <div className="relative h-full w-[48%] shrink-0">
-                  <Image
-                    src={category.src}
-                    alt={category.alt}
-                    fill
-                    className={`${category.imageClass} transition-transform duration-300 group-hover:scale-105`}
-                    sizes="(min-width: 1280px) 115px, 45vw"
-                  />
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col items-start justify-center p-2.5">
-                  <Icon className="mb-1 size-4 text-[#d0122d]" />
-                  <h3 className="font-serif text-[15px] leading-tight font-bold text-[#30231e]">
-                    {category.title}
-                  </h3>
-                  <p className="mt-1 text-[10px] leading-tight text-[#463b35]">
-                    {category.description}
-                  </p>
-                  <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#d0122d] px-2.5 py-1 text-[9px] font-semibold text-white">
-                    {category.label} <ArrowRight className="size-3" />
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
       </section>
     </main>
   );

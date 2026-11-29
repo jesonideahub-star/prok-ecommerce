@@ -229,15 +229,20 @@ create table if not exists public.homepage_sections (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique,
   title text,
+  eyebrow text,
   description text,
   button_label text,
   button_href text,
+  tagline text,
   image_src text,
   media_id uuid references public.media (id) on delete set null,
   enabled boolean not null default true,
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
+
+alter table public.homepage_sections add column if not exists eyebrow text;
+alter table public.homepage_sections add column if not exists tagline text;
 
 create table if not exists public.navigation_menu_content (
   menu_key text primary key check (
@@ -341,16 +346,17 @@ values
   ('gallery', 'Product Gallery', 'Featured products on the homepage', '', '', null, true, 2),
   ('new-arrival', 'New Arrival', 'Our most loved selections by coffee connoisseurs', '', '', null, true, 3),
   ('value-props', 'Value Props', 'Why customers choose Prokrate', '', '', '/images/training-hero.png', true, 4),
-  ('packages', 'Package Deals', 'Machine, grinder, training, and freebies', '', '/#packages', null, true, 5),
+  ('packages', 'More Value, More Savings', 'Find the best deals on our premium coffee bundles.', 'Shop Bundles', '/espresso-machines', null, true, 5),
   ('top-seller', 'Top Seller', 'Best-selling products', '', '', null, true, 6),
   ('services', 'Machine Services', 'Internationally trained specialists for espresso machines and grinders', 'View services', '/services', '/images/machine-services-hero.png', true, 7),
   ('news', 'News & Events', 'Latest news on the homepage', '', '/news-events', null, true, 8),
   ('brands', 'Brands', 'Brand logos on the homepage', '', '/brands', null, true, 9),
   ('hero', 'Homepage Hero', 'Homepage hero carousel', '', '', null, true, 10),
-  ('audience-cafe', 'Café', 'Premium coffee blends', 'Explore', '/coffee', '/images/cafe-interior.png', true, 11),
-  ('audience-restaurant', 'Restaurant', 'Complete dining solutions', 'Explore', '/espresso-machines?use=restaurant', '/images/journeyman-cafe-supplied-3.jpg', true, 12),
-  ('audience-machines', 'Espresso Machines', 'Professional grade machines', 'Explore', '/espresso-machines', '/images/home-espresso-machine.png', true, 13),
-  ('audience-training', 'Barista Training', 'Learn from the experts', 'Explore', '/training', '/images/home-barista-training.png', true, 14),
+  ('audience-hotel', 'Hotel', 'Coffee solutions for every guest.', 'Explore', '/espresso-machines?use=hotel', '/images/for-hotel.png', true, 11),
+  ('audience-restaurant', 'Restaurant', 'Complete dining solutions.', 'Explore', '/espresso-machines?use=restaurant', '/images/journeyman-cafe-supplied-3.jpg', true, 12),
+  ('audience-home', 'Home', 'Bring café-quality coffee home.', 'Explore', '/espresso-machines?use=home', '/images/for-home.png', true, 13),
+  ('audience-office', 'Office', 'Coffee for your team''s workday.', 'Explore', '/espresso-machines?use=office', '/images/for-office.png', true, 14),
+  ('audience-cafe', 'Café', 'Premium coffee blends.', 'Explore', '/coffee', '/images/cafe-interior.png', true, 15),
   ('trust-premium', 'Premium Brands', 'Trusted worldwide', '', '', null, true, 15),
   ('trust-delivery', 'Fast Delivery', 'Across the Philippines', '', '', null, true, 16),
   ('trust-support', 'Expert Support', 'Always here to help', '', '', null, true, 17),
@@ -359,6 +365,11 @@ values
   ('training-card', 'Barista Training', 'Learn. Practice. Master.', 'Enroll Now', '/training', '/images/training-hero.png', true, 20),
   ('coffee-card', 'Marcafé', 'Premium Italian roasted coffee for every cup.', 'Explore Coffee', '/coffee', '/images/marcafe-roasted-beans.png', true, 21)
 on conflict (slug) do nothing;
+
+update public.homepage_sections
+set eyebrow = coalesce(eyebrow, 'Limited Time Offer'),
+    tagline = coalesce(tagline, E'Better Coffee,\nGreater Moments')
+where slug = 'promo';
 
 insert into public.services (name, slug, description, image_src, category, status, featured, sort_order)
 values
@@ -486,6 +497,11 @@ drop policy if exists "Admins write package deals" on public.package_deals;
 create policy "Admins write package deals" on public.package_deals
 for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
+alter table public.package_inclusions enable row level security;
+drop policy if exists "Admins write package inclusions" on public.package_inclusions;
+create policy "Admins write package inclusions" on public.package_inclusions
+for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
 drop policy if exists "Admins write hero slides" on public.hero_slides;
 create policy "Admins write hero slides" on public.hero_slides
 for all to authenticated using (public.is_admin()) with check (public.is_admin());
@@ -503,6 +519,7 @@ grant select, insert, update, delete on table
   public.media,
   public.categories,
   public.package_deals,
+  public.package_inclusions,
   public.product_images,
   public.product_variants,
   public.home_screens,
@@ -519,6 +536,7 @@ grant select on table
   public.media,
   public.categories,
   public.package_deals,
+  public.package_inclusions,
   public.product_images,
   public.product_variants,
   public.home_screens,

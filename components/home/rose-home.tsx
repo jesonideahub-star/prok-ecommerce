@@ -5,21 +5,23 @@ import Image from "@/components/media-image";
 import Link from "next/link";
 import {
   ArrowRight,
+  Briefcase,
   ChevronLeft,
   ChevronRight,
   Coffee,
   Diamond,
   GraduationCap,
   Headphones,
+  Home,
+  Hotel,
   ShieldCheck,
   Truck,
   UtensilsCrossed,
-  Wrench,
 } from "lucide-react";
 
-import { newsItems } from "@/lib/site";
 import {
   isPublished,
+  mapEventRow,
   mapNewsRow,
   uniqueByTitle,
   type HomepageSection,
@@ -72,10 +74,11 @@ const fallbackSlides: HomeSlide[] = [
 ] as const;
 
 const categories = [
-  { title: "Café", body: "Premium coffee blends", href: "/coffee", src: "/images/cafe-interior.png", icon: Coffee },
-  { title: "Restaurant", body: "Complete dining solutions", href: "/espresso-machines?use=restaurant", src: "/images/journeyman-cafe-supplied-3.jpg", icon: UtensilsCrossed },
-  { title: "Espresso Machines", body: "Professional grade machines", href: "/espresso-machines", src: "/images/home-espresso-machine.png", icon: Wrench },
-  { title: "Barista Training", body: "Learn from the experts", href: "/training", src: "/images/home-barista-training.png", icon: GraduationCap },
+  { slug: "audience-hotel", title: "Hotel", body: "Coffee solutions for every guest.", href: "/espresso-machines?use=hotel", icon: Hotel },
+  { slug: "audience-restaurant", title: "Restaurant", body: "Complete dining solutions.", href: "/espresso-machines?use=restaurant", icon: UtensilsCrossed },
+  { slug: "audience-home", title: "Home", body: "Bring café-quality coffee home.", href: "/espresso-machines?use=home", icon: Home },
+  { slug: "audience-office", title: "Office", body: "Coffee for your team's workday.", href: "/espresso-machines?use=office", icon: Briefcase },
+  { slug: "audience-cafe", title: "Café", body: "Premium coffee blends.", href: "/coffee", icon: Coffee },
 ] as const;
 
 const trust = [
@@ -94,6 +97,21 @@ type TopSeller = {
   slug: string;
 };
 
+type HomepagePackageCard = {
+  id: string;
+  name: string;
+  subtitle: string | null;
+  src: string;
+  alt: string;
+  imageFit: "contain" | "cover";
+  price: number | null;
+  priceBefore: number | null;
+};
+
+function formatPeso(value: number) {
+  return `₱${Math.round(value).toLocaleString("en-PH")}`;
+}
+
 type TrainingPromo = {
   title: string;
   description: string;
@@ -101,18 +119,6 @@ type TrainingPromo = {
   buttonLabel: string;
   src: string;
 };
-
-const fallbackNews: NewsCard[] = newsItems.map((item, index) => ({
-  id: `fallback-news-${index}`,
-  featured: item.featured,
-  tag: item.tag,
-  date: item.date,
-  title: item.title,
-  excerpt: item.excerpt,
-  href: item.href,
-  src: item.src,
-  alt: item.alt,
-}));
 
 const fallbackTrainingPromo: TrainingPromo = {
   title: "Barista Training",
@@ -133,14 +139,13 @@ export function RoseHome() {
   const [topSellersLoading, setTopSellersLoading] = useState(true);
   const [topSellersError, setTopSellersError] = useState(false);
   const [packageCarousel, setPackageCarousel] = useState<CarouselApi | null>(null);
-  const [packageProducts, setPackageProducts] = useState<
-    { name: string; src: string }[]
-  >([]);
+  const [packageProducts, setPackageProducts] = useState<HomepagePackageCard[]>([]);
+  const [addedPackageIds, setAddedPackageIds] = useState<string[]>([]);
   const [packageProductsLoading, setPackageProductsLoading] = useState(true);
   const [packageProductsError, setPackageProductsError] = useState(false);
   const [trainingCardImage, setTrainingCardImage] = useState<string | null>(null);
   const [trainingPromo, setTrainingPromo] = useState(fallbackTrainingPromo);
-  const [homepageNews, setHomepageNews] = useState(fallbackNews);
+  const [homepageNews, setHomepageNews] = useState<NewsCard[]>([]);
   const slide = slides[index] ?? slides[0];
 
   useEffect(() => {
@@ -394,24 +399,52 @@ export function RoseHome() {
     let active = true;
 
     async function loadHomepageNews() {
-      const { data, error } = await createClient()
-        .from("news")
-        .select("*")
-        .order("sort_order");
+      const supabase = createClient();
+      const [newsResult, eventsResult] = await Promise.all([
+        supabase.from("news").select("*").order("sort_order"),
+        supabase.from("events").select("*").order("sort_order"),
+      ]);
 
-      if (error) {
-        console.error("Unable to load homepage news from Supabase.", error);
+      if (newsResult.error || eventsResult.error) {
+        console.error(
+          "Unable to load homepage news and events from Supabase.",
+          newsResult.error ?? eventsResult.error
+        );
         return;
       }
       if (!active) return;
 
+      const stories = [
+        ...(newsResult.data ?? [])
+          .filter((row) => isPublished(row as Record<string, unknown>))
+          .map((row) => ({
+            ...mapNewsRow(row as Record<string, unknown>),
+            sortOrder: row.sort_order,
+          })),
+        ...(eventsResult.data ?? [])
+          .filter((row) => isPublished(row as Record<string, unknown>))
+          .map((row) => {
+            const event = mapEventRow(row as Record<string, unknown>);
+            return {
+              id: `event-${event.id}`,
+              featured: event.featured,
+              tag: event.category,
+              date: event.date.slice(0, 4),
+              title: event.title,
+              excerpt: event.description,
+              href: event.registration_href || "/news-events",
+              src: event.src,
+              alt: event.title,
+              sortOrder: row.sort_order,
+            };
+          }),
+      ].sort(
+        (a, b) =>
+          Number(b.featured) - Number(a.featured) || a.sortOrder - b.sortOrder
+      );
+
       setHomepageNews(
-        uniqueByTitle(
-          (data ?? [])
-            .filter((row) => isPublished(row as Record<string, unknown>))
-            .map((row) => mapNewsRow(row as Record<string, unknown>))
-        )
-          .slice(0, 3)
+        uniqueByTitle(stories).slice(0, 3)
       );
     }
 
@@ -429,8 +462,7 @@ export function RoseHome() {
         const supabase = createClient();
         const { data: packages, error: packagesError } = await supabase
           .from("package_deals")
-          .select("id, product_id, sort_order")
-          .not("product_id", "is", null)
+          .select("id, title, subtitle, image_src, image_alt, product_id, price_before, price_after, machine_only, machine_before, sort_order")
           .order("sort_order");
 
         if (packagesError) throw packagesError;
@@ -441,18 +473,14 @@ export function RoseHome() {
             )
           ),
         ];
-        if (!productIds.length) {
-          if (active) setPackageProducts([]);
-          return;
-        }
-
-        const { data: products, error: productsError } = await supabase
-          .from("products")
-          .select("id, name, image_src")
-          .in("id", productIds)
-          .eq("status", "published")
-          .not("image_src", "is", null);
-
+        const { data: products, error: productsError } = productIds.length
+          ? await supabase
+              .from("products")
+              .select("id, name, image_src, price")
+              .in("id", productIds)
+              .eq("status", "published")
+              .not("image_src", "is", null)
+          : { data: [], error: null };
         if (productsError) throw productsError;
         if (!active) return;
 
@@ -460,13 +488,24 @@ export function RoseHome() {
         setPackageProducts(
           (packages ?? []).flatMap((item) => {
             const product = item.product_id ? productsById.get(item.product_id) : undefined;
-            return product?.image_src
-              ? [{ name: product.name, src: product.image_src }]
-              : [];
+            const src = product?.image_src || item.image_src;
+            if (!src) return [];
+            return [{
+              id: item.id,
+              name: item.title,
+              subtitle: item.subtitle,
+              src,
+              alt: product?.image_src
+                ? product.name
+                : item.image_alt || item.title,
+              imageFit: product?.image_src ? "contain" : "cover",
+              price: item.price_after ?? item.machine_only ?? product?.price ?? null,
+              priceBefore: item.price_before ?? item.machine_before ?? null,
+            }];
           })
         );
       } catch (error) {
-        console.error("Unable to load selected homepage package products.", error);
+        console.error("Unable to load homepage package promotions.", error);
         if (active) setPackageProductsError(true);
       } finally {
         if (active) setPackageProductsLoading(false);
@@ -485,21 +524,15 @@ export function RoseHome() {
 
   const sectionEnabled = (slug: string) =>
     homepageSections[slug]?.enabled !== false;
-  const audienceSectionSlugs = [
-    "audience-cafe",
-    "audience-restaurant",
-    "audience-machines",
-    "audience-training",
-  ];
   const homepageCategories = categories
-    .map((item, categoryIndex) => {
-      const section = homepageSections[audienceSectionSlugs[categoryIndex]];
+    .map((item) => {
+      const section = homepageSections[item.slug];
       return {
         ...item,
         title: section?.title || item.title,
         body: section?.description || item.body,
         href: section?.button_href || item.href,
-        src: section?.image_src || item.src,
+        src: section?.image_src || null,
         buttonLabel: section?.button_label || "Explore",
         enabled: section?.enabled !== false,
       };
@@ -519,6 +552,19 @@ export function RoseHome() {
     .filter((item) => item.enabled);
   const promoSection = homepageSections.promo;
   const packageSection = homepageSections.packages;
+  const packageHasSeedDefaults =
+    packageSection?.title === "Package Deals" &&
+    packageSection.description === "Machine, grinder, training, and freebies";
+  const packageTitle = packageHasSeedDefaults
+    ? "More Value, More Savings"
+    : packageSection?.title || "More Value, More Savings";
+  const packageDescription = packageHasSeedDefaults
+    ? "Find the best deals on our premium coffee bundles."
+    : packageSection?.description || "Find the best deals on our premium coffee bundles.";
+  const packageButtonHref =
+    packageSection?.button_href === "/#packages"
+      ? "/espresso-machines"
+      : packageSection?.button_href || "/espresso-machines";
   const topSellerSection = homepageSections["top-seller"];
   const trainingSection = homepageSections["training-card"];
   const coffeeSection = homepageSections["coffee-card"];
@@ -575,28 +621,24 @@ export function RoseHome() {
       ) : null}
 
       {sectionEnabled("featured") ? (
-      <section className="mx-auto grid max-w-[1280px] gap-4 px-4 py-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
+      <section className="mx-auto grid max-w-[1280px] gap-4 px-4 py-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-5 lg:px-8">
         {homepageCategories.map((item) => {
           const Icon = item.icon;
           return (
             <Link
-              key={item.title}
+              key={item.slug}
               href={item.href}
-              className={cn(
-                "group relative h-[118px] overflow-hidden rounded-[10px] text-white",
-                item.icon === Wrench ? "bg-[#174f4d]" : "bg-[#D7192D]"
-              )}
+              className="group relative h-[118px] overflow-hidden rounded-[10px] bg-[#D7192D] text-white"
             >
-              <Image
-                src={item.src}
-                alt=""
-                fill
-                className={cn(
-                  "transition duration-500 group-hover:scale-105",
-                  item.icon === Wrench ? "object-contain" : "object-cover"
-                )}
-                sizes="25vw"
-              />
+              {item.src ? (
+                <Image
+                  src={item.src}
+                  alt=""
+                  fill
+                  className="object-cover transition duration-500 group-hover:scale-105"
+                  sizes="(min-width: 1024px) 20vw, 50vw"
+                />
+              ) : null}
               <div className="absolute inset-0 bg-gradient-to-r from-black/72 via-black/38 to-black/10" />
               <div className="relative flex h-full items-start gap-3 p-4">
                 <span className="mt-2 flex size-9 shrink-0 items-center justify-center rounded-full bg-[#D7192D]">
@@ -633,23 +675,25 @@ export function RoseHome() {
       </section>
       ) : null}
 
-      {sectionEnabled("promo") ? (
+      {promoSection?.enabled ? (
       <section className="mx-auto max-w-[1280px] px-4 pt-5 sm:px-6 lg:px-8">
         <div className="relative h-[150px] overflow-hidden rounded-[10px] bg-gradient-to-r from-[#D7192D] to-[#b91427] text-white">
           <div className="relative z-10 px-7 py-5 sm:px-10">
-            <p className="font-serif text-xl text-[#FCE4E7] italic">Limited Time Offer</p>
-            <p className="mt-1 font-serif text-4xl leading-none font-semibold">{promoSection?.title || "Get 20% OFF"}</p>
-            <p className="mt-2 text-sm">{promoSection?.description || "On selected coffee products"}</p>
-            <Link href={promoSection?.button_href || "/coffee"} className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#D7192D]">
-              {promoSection?.button_label || "Shop the Deal"} <ChevronRight className="size-3.5" />
+            <p className="font-serif text-xl text-[#FCE4E7] italic">{promoSection.eyebrow || "Limited Time Offer"}</p>
+            <p className="mt-1 font-serif text-4xl leading-none font-semibold">{promoSection.title || "Get 20% OFF"}</p>
+            <p className="mt-2 text-sm">{promoSection.description || "On selected coffee products"}</p>
+            <Link href={promoSection.button_href || "/coffee"} className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#D7192D]">
+              {promoSection.button_label || "Shop the Deal"} <ChevronRight className="size-3.5" />
             </Link>
           </div>
-          <div className="absolute right-[18%] bottom-0 hidden h-full w-[260px] sm:block">
-            <Image src={promoSection?.image_src || "/images/marcafe-roasted-beans.png"} alt="" fill className="object-contain" sizes="260px" />
-          </div>
+          {promoSection.image_src ? (
+            <div className="absolute right-[18%] bottom-0 hidden h-full w-[260px] sm:block">
+              <Image src={promoSection.image_src} alt="" fill className="object-contain" sizes="260px" />
+            </div>
+          ) : null}
           <div className="absolute right-0 bottom-0 h-full w-[36%] bg-[linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.08))]">
             <div className="absolute right-5 bottom-3 hidden font-serif text-2xl leading-tight italic text-white/90 sm:block">
-              Better Coffee,<br />Greater Moments
+              <span className="whitespace-pre-line">{promoSection.tagline || "Better Coffee,\nGreater Moments"}</span>
             </div>
           </div>
         </div>
@@ -658,12 +702,21 @@ export function RoseHome() {
 
       {sectionEnabled("packages") ? (
       <section className="mx-auto max-w-[1280px] px-4 py-5 sm:px-6 lg:px-8">
-        <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
-          <div className="pt-2">
-            <p className="text-xs font-semibold text-[#D7192D] uppercase">Package Deals</p>
-            <h2 className="mt-1 font-serif text-3xl leading-[1.05] font-semibold text-[#2b2118]">{packageSection?.title || "More Value, More Savings"}</h2>
-            <p className="mt-3 text-sm leading-5">{packageSection?.description || "Get the best deals on our premium coffee bundles."}</p>
-            <Link href={packageSection?.button_href || "/espresso-machines"} className="mt-4 inline-flex rounded-full bg-[#D7192D] px-5 py-2.5 text-xs font-semibold text-white">{packageSection?.button_label || "Shop Bundles"} <ChevronRight className="ml-1 inline size-3.5" /></Link>
+        <div className="grid min-h-[192px] gap-3 overflow-hidden rounded-[18px] border border-[#f3dfd1] bg-[linear-gradient(110deg,#fff0e5_0%,#fff8f1_52%,#f9e1d1_100%)] p-2.5 min-[900px]:grid-cols-[230px_minmax(0,1fr)]">
+          <div className="flex flex-col justify-center px-3 py-3 sm:px-5">
+            <p className="text-[11px] font-bold tracking-wide text-[#bb1022] uppercase">Package Deals</p>
+            <h2 className="mt-1 font-serif text-[27px] leading-[1.02] font-bold text-[#9f1820] sm:text-[30px]">
+              {packageTitle}
+            </h2>
+            <p className="mt-2 max-w-[200px] text-[12px] leading-[1.35] text-[#3d302b]">
+              {packageDescription}
+            </p>
+            <Link
+              href={packageButtonHref}
+              className="mt-3 inline-flex w-fit items-center gap-1 rounded-full bg-[#b00016] px-4 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#8f0012]"
+            >
+              {packageSection?.button_label || "Shop Bundles"} <ChevronRight className="size-3.5" />
+            </Link>
           </div>
           {packageProductsLoading ? (
             <p role="status" className="py-12 text-center text-sm text-[#6f6259]">
@@ -675,31 +728,85 @@ export function RoseHome() {
             </p>
           ) : packageProducts.length === 0 ? (
             <p role="status" className="py-12 text-center text-sm text-[#6f6259]">
-              No package products are selected yet.
+              No package promotions are available to display yet.
             </p>
           ) : (
             <Carousel
               opts={{ align: "start", loop: packageProducts.length > 1, slidesToScroll: 1, duration: 60 }}
               setApi={setPackageCarousel}
-              className="min-w-0"
+              className="min-w-0 self-center px-0.5"
             >
               <CarouselContent className="ml-0">
-                {packageProducts.map((item) => (
-                  <CarouselItem key={item.src} className="basis-1/2 lg:basis-1/4">
-                    <article className="h-full overflow-hidden rounded-lg bg-white px-3 pb-3 pt-2 text-center ring-1 ring-[#FCE4E7]">
-                      <div className="relative h-[108px]">
-                        <Image
-                          src={item.src}
-                          alt={item.name}
-                          fill
-                          className="object-contain p-2"
-                          sizes="180px"
-                        />
-                      </div>
-                      <h3 className="mt-2 text-sm font-semibold">{item.name}</h3>
-                    </article>
-                  </CarouselItem>
-                ))}
+                {packageProducts.map((item) => {
+                  const discount =
+                    item.price !== null &&
+                    item.priceBefore !== null &&
+                    item.priceBefore > item.price
+                      ? Math.round(((item.priceBefore - item.price) / item.priceBefore) * 100)
+                      : null;
+                  const added = addedPackageIds.includes(item.id);
+
+                  return (
+                    <CarouselItem
+                      key={item.id}
+                      className="basis-[58%] pl-2 sm:basis-[44%] md:basis-1/3 min-[900px]:basis-1/4"
+                    >
+                      <article className="relative flex h-full min-h-[174px] flex-col overflow-hidden rounded-[14px] border border-[#f0ded3] bg-white px-2.5 pb-2.5 pt-2 text-center shadow-[0_2px_8px_rgba(114,39,35,0.06)]">
+                        {discount !== null ? (
+                          <span className="absolute top-2 right-2 z-10 rounded-full bg-[#b00016] px-2 py-0.5 text-[9px] font-bold text-white">
+                            Save {discount}%
+                          </span>
+                        ) : null}
+                        <div className="relative h-[76px] shrink-0">
+                          <Image
+                            src={item.src}
+                            alt={item.alt}
+                            fill
+                            className={item.imageFit === "contain" ? "object-contain p-1" : "object-cover"}
+                            sizes="(min-width: 1024px) 220px, 44vw"
+                          />
+                        </div>
+                        <h3 className="mt-1 line-clamp-2 min-h-[28px] text-[11px] leading-[1.2] font-bold text-[#2b2118] sm:text-xs">
+                          {item.name}
+                        </h3>
+                        {item.subtitle ? (
+                          <p className="mt-0.5 line-clamp-1 text-[9px] leading-tight text-[#6f6259]">
+                            {item.subtitle}
+                          </p>
+                        ) : null}
+                        <div className="mt-auto flex items-center justify-between gap-1.5 pt-2">
+                          <div className="min-w-0 text-left">
+                            <p className="truncate text-[11px] font-extrabold text-[#b00016]">
+                              {item.price !== null ? formatPeso(item.price) : "Contact for price"}
+                            </p>
+                            {discount !== null && item.priceBefore !== null ? (
+                              <p className="text-[8px] text-zinc-400 line-through">
+                                {formatPeso(item.priceBefore)}
+                              </p>
+                            ) : null}
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`${added ? "Added" : "Add"} ${item.name} to cart`}
+                            onClick={() =>
+                              setAddedPackageIds((current) =>
+                                current.includes(item.id) ? current : [...current, item.id]
+                              )
+                            }
+                            className="shrink-0 rounded-full bg-[#b00016] px-2.5 py-1.5 text-[9px] font-semibold text-white transition-colors hover:bg-[#8f0012] sm:text-[10px]"
+                          >
+                            {added ? "Added" : "Add to Cart"}
+                          </button>
+                        </div>
+                        {added ? (
+                          <span role="status" className="sr-only">
+                            {item.name} added to cart.
+                          </span>
+                        ) : null}
+                      </article>
+                    </CarouselItem>
+                  );
+                })}
               </CarouselContent>
             </Carousel>
           )}
@@ -838,7 +945,7 @@ export function RoseHome() {
           <div className="absolute right-0 top-0 h-full w-[48%]">
             <Image
               src={trainingImage}
-              alt="Barista training session"
+              alt={trainingTitle}
               fill
               className="object-cover"
               sizes="340px"
@@ -855,7 +962,7 @@ export function RoseHome() {
             <span className="mt-3 inline-block rounded-full bg-[#FCE4E7] px-4 py-2 text-[11px] font-semibold text-[#D7192D]">{coffeeButtonLabel}</span>
           </div>
           <div className="absolute right-0 bottom-0 h-full w-[48%]">
-            <Image src={coffeeImage} alt="" fill className="object-contain" sizes="320px" />
+            <Image src={coffeeImage} alt={coffeeTitle} fill className="object-contain" sizes="320px" />
           </div>
         </Link>
         ) : null}
@@ -877,6 +984,9 @@ export function RoseHome() {
               <div className="min-w-0">
                 <p className="text-[10px] text-[#6f6259]">{item.date}</p>
                 <h3 className="mt-1 line-clamp-2 text-xs font-semibold leading-4">{item.title}</h3>
+                <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[#6f6259]">
+                  {item.excerpt}
+                </p>
                 <span className="mt-2 block text-[10px] font-semibold text-[#D7192D]">Read More <ChevronRight className="inline size-3" /></span>
               </div>
             </Link>
