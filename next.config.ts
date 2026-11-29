@@ -6,6 +6,7 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
 
 const nextConfig: NextConfig = {
   images: {
+    qualities: [75, 100],
     remotePatterns: [
       {
         protocol: "https",
@@ -14,7 +15,7 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "4068dc750de934e76d59a995e3cce54d.cdn.bubble.io",
+        hostname: "*.cdn.bubble.io",
         pathname: "/**",
       },
     ],

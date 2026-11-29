@@ -90,6 +90,8 @@ async function loadCoffeeProducts(): Promise<CoffeeProduct[]> {
       if (!imageExtensions.test(entry.name)) continue;
 
       const normalizedName = normalizeCoffeeFilename(entry.name);
+      if (normalizedName === "marcafebabyfrog") continue;
+
       const knownProduct = coffeeProducts.find((item) => {
         const productName = normalizeCoffeeFilename(item.name);
         const productFilename = normalizeCoffeeFilename(

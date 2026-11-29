@@ -1,4 +1,9 @@
 import { brandSlug, grinders } from "@/lib/site";
+import {
+  productCatalogsBucket,
+  readProductCatalogFiles,
+  type ProductCatalogFile,
+} from "@/lib/product-catalogs";
 import { createClient } from "@/lib/supabase/client";
 
 type SeriesKey = "mignon" | "commercial" | "manual";
@@ -30,16 +35,47 @@ export type GrinderCatalogVariant = {
   stock: number;
   image_src: string | null;
   sort_order: number;
+  catalog_files: (ProductCatalogFile & { download_url: string })[];
+};
+
+export type GrinderTechnicalSpecificationGroup = {
+  title: string;
+  rows: { label: string; value: string }[];
 };
 
 export type GrinderCatalogDetails = {
   description: string | null;
+  technicalSpecifications: GrinderTechnicalSpecificationGroup[];
   images: GrinderCatalogImage[];
   variants: GrinderCatalogVariant[];
 };
 
 export const grinderBucket = "Grinders";
 const imageExtensions = /\.(avif|gif|jpe?g|png|webp)$/i;
+
+function readTechnicalSpecificationGroups(value: unknown): GrinderTechnicalSpecificationGroup[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((group) => {
+    if (!group || typeof group !== "object" || Array.isArray(group)) return [];
+    const record = group as Record<string, unknown>;
+    if (typeof record.title !== "string" || !Array.isArray(record.rows)) return [];
+
+    const rows = record.rows.flatMap((row) => {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return [];
+      const specification = row as Record<string, unknown>;
+      if (
+        typeof specification.label !== "string" ||
+        typeof specification.value !== "string"
+      ) {
+        return [];
+      }
+      return [{ label: specification.label, value: specification.value }];
+    });
+
+    return [{ title: record.title, rows }];
+  });
+}
 
 function normalizeFilename(filename: string) {
   return filename
@@ -201,7 +237,7 @@ export async function loadGrinderCatalogDetails(
   const supabase = createClient();
   const { data: catalogProduct, error: productError } = await supabase
     .from("products")
-    .select("id, description")
+    .select("id, description, technical_specifications")
     .eq("slug", brandSlug(productName))
     .eq("category", "grinder")
     .maybeSingle();
@@ -217,7 +253,7 @@ export async function loadGrinderCatalogDetails(
       .order("sort_order"),
     supabase
       .from("product_variants")
-      .select("name, color, option_label, price, stock, image_src, sort_order")
+      .select("name, color, option_label, price, stock, image_src, sort_order, catalog_files")
       .eq("product_id", catalogProduct.id)
       .order("sort_order"),
   ]);
@@ -227,8 +263,19 @@ export async function loadGrinderCatalogDetails(
 
   return {
     description: catalogProduct.description,
+    technicalSpecifications: readTechnicalSpecificationGroups(
+      catalogProduct.technical_specifications
+    ),
     images: imagesResult.data ?? [],
-    variants: variantsResult.data ?? [],
+    variants: (variantsResult.data ?? []).map((variant) => ({
+      ...variant,
+      catalog_files: readProductCatalogFiles(variant.catalog_files).map((file) => ({
+        ...file,
+        download_url: supabase.storage
+          .from(productCatalogsBucket)
+          .getPublicUrl(file.path, { download: file.file_name }).data.publicUrl,
+      })),
+    })),
   };
 }
 

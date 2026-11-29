@@ -18,9 +18,23 @@ import {
   brandLogos,
   brandSlug,
 } from "@/lib/site";
+import {
+  type CarouselApi,
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+} from "@/components/ui/carousel";
 
 type SortKey = "default" | "az" | "za";
 type BrandProduct = { name: string; brand: string; src: string };
+type BrandLogoRecord = {
+  id: string;
+  name: string;
+  slug: string;
+  logo_src: string | null;
+  sort_order: number;
+};
+type BrandLogoImage = Omit<BrandLogoRecord, "logo_src"> & { logo_src: string };
 const imageExtensions = /\.(avif|gif|jpe?g|png|webp)$/i;
 const didiesseViewSuffix = /\s+(FR|LAT\s+(?:DX|SX)|TREQUA)$/i;
 
@@ -58,21 +72,6 @@ function brandLabelFromSlug(slug?: string) {
   if (slug === "didiesse") return "Didiesse";
   return brandLogos.find((brand) => brandSlug(brand.name) === slug)?.name;
 }
-
-const brandBoardLogos = [
-  { name: "Catcher Gourmet", src: "/images/brand-catcher-official.png", width: 1164, height: 437 },
-  { name: "Casadio", src: "/images/brand-casadio-official.png", width: 1405, height: 688 },
-  { name: "Eureka 1920", src: "/images/brand-eureka-official.png", width: 782, height: 768 },
-  { name: "Slayer", src: "/images/brand-slayer-official.png", width: 2000, height: 450 },
-  { name: "La Nuova Era", src: "/images/brand-lanuovaera-official.png", width: 2558, height: 768 },
-  { name: "Marcafé", src: "/images/marcafe-logo.png", width: 1536, height: 1024 },
-  { name: "puly CAFF", src: "/images/brand-pulycaff-official.png", width: 354, height: 236 },
-  { name: "didiesse", src: "/images/brand-didiesse-official.png", width: 602, height: 212 },
-  { name: "BEOBE", src: "/images/brand-beobe.png", width: 1191, height: 460 },
-  { name: "WEGA", src: "/images/brand-wega.png", width: 2053, height: 768 },
-  { name: "ORSA Drinks", src: "/images/brand-orsa-drinks.png", width: 1897, height: 768 },
-  { name: "TORQ Blender", src: "/images/brand-torq.png", width: 1086, height: 768 },
-] as const;
 
 const productCategories = [
   {
@@ -129,11 +128,72 @@ const productCategories = [
 
 export function BrandsPage({ brand }: { brand?: string }) {
   const [sort, setSort] = useState<SortKey>("default");
+  const [brandCarousel, setBrandCarousel] = useState<CarouselApi>();
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [brandBoardLogos, setBrandBoardLogos] = useState<BrandLogoImage[]>([]);
+  const [isLoadingBrandLogos, setIsLoadingBrandLogos] = useState(true);
+  const [brandLogoLoadError, setBrandLogoLoadError] = useState<string | null>(null);
   const [didiesseProducts, setDidiesseProducts] = useState<BrandProduct[]>([]);
   const [isLoadingDidiesse, setIsLoadingDidiesse] = useState(false);
   const [didiesseLoadError, setDidiesseLoadError] = useState<string | null>(null);
-  const selectedBrand = brandLabelFromSlug(brand);
+  const selectedBrand =
+    brandBoardLogos.find((item) => item.slug === brand)?.name ??
+    brandLabelFromSlug(brand);
   const isDidiesse = brand === brandSlug("didiesse");
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
+    updatePreference();
+    mediaQuery.addEventListener("change", updatePreference);
+    return () => mediaQuery.removeEventListener("change", updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (!brandCarousel || brandBoardLogos.length < 2 || prefersReducedMotion) return;
+    const timer = window.setInterval(() => brandCarousel.scrollNext(), 5000);
+    return () => window.clearInterval(timer);
+  }, [brandBoardLogos.length, brandCarousel, prefersReducedMotion]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadBrandLogos() {
+      setIsLoadingBrandLogos(true);
+      setBrandLogoLoadError(null);
+      try {
+        const { data, error } = await createClient()
+          .from("brands")
+          .select("id, name, slug, logo_src, sort_order, status")
+          .eq("status", "published")
+          .not("logo_src", "is", null)
+          .order("sort_order", { ascending: true })
+          .order("name", { ascending: true });
+
+        if (error) throw error;
+        if (!active) return;
+
+        setBrandBoardLogos(
+          ((data ?? []) as BrandLogoRecord[]).filter(
+            (row): row is BrandLogoImage =>
+              typeof row.logo_src === "string" && row.logo_src.trim() !== ""
+          )
+        );
+      } catch (error) {
+        console.error("Unable to load public brand logos from the brands table.", error);
+        if (active) {
+          setBrandLogoLoadError("Brand logos could not be loaded from the brands table.");
+        }
+      } finally {
+        if (active) setIsLoadingBrandLogos(false);
+      }
+    }
+
+    void loadBrandLogos();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isDidiesse) return;
@@ -261,38 +321,58 @@ export function BrandsPage({ brand }: { brand?: string }) {
       </section>
 
       <section id="our-brands" className="px-4 pt-2 sm:px-6 lg:px-8">
-        <div className="mx-auto grid max-w-[1280px] grid-cols-2 overflow-hidden rounded-[20px] border border-[#f2ded7] bg-white/90 shadow-[0_8px_24px_rgba(114,39,35,.06)] sm:grid-cols-4 lg:grid-cols-6">
-          {brandBoardLogos.map((logo, index) => {
-            const brandLink = brandLogos.find((item) => item.name === logo.name);
-
-            return (
-              <Link
-                key={logo.name}
-                href={brandLink?.href ?? "/brands#our-brands"}
-                aria-label={`Explore ${logo.name}`}
-                className={`flex h-[88px] items-center justify-center px-3 py-2 transition hover:bg-[#fff1f1] sm:h-[98px] lg:h-[104px] ${
-                  index % 2 === 1 ? "border-l border-[#d5c7bf]" : ""
-                } ${
-                  index % 4 === 0
-                    ? "sm:border-l-0"
-                    : "sm:border-l sm:border-[#d5c7bf]"
-                } ${
-                  index % 6 === 0
-                    ? "lg:border-l-0"
-                    : "lg:border-l lg:border-[#d5c7bf]"
-                }`}
+        <div className="mx-auto max-w-[1280px] overflow-hidden rounded-[20px] border border-[#f2ded7] bg-white/90 shadow-[0_8px_24px_rgba(114,39,35,.06)]">
+          {isLoadingBrandLogos ? (
+            <p role="status" className="px-4 py-8 text-center text-sm text-[#6f6259]">
+              Loading brand logos…
+            </p>
+          ) : brandLogoLoadError ? (
+            <p role="alert" className="px-4 py-8 text-center text-sm text-[#6f6259]">
+              {brandLogoLoadError}
+            </p>
+          ) : brandBoardLogos.length === 0 ? (
+            <p role="status" className="px-4 py-8 text-center text-sm text-[#6f6259]">
+              No published brand logos are available.
+            </p>
+          ) : (
+            <Carousel
+              opts={{
+                align: "start",
+                loop: brandBoardLogos.length > 1,
+                slidesToScroll: 1,
+                duration: 60,
+              }}
+              setApi={setBrandCarousel}
+              aria-label="Our brand partners"
+            >
+              <CarouselContent
+                className={brandBoardLogos.length < 6 ? "ml-0 justify-center" : "ml-0"}
               >
-                <Image
-                  src={logo.src}
-                  alt={logo.name}
-                  width={logo.width}
-                  height={logo.height}
-                  className="h-full max-h-[72px] w-full object-contain"
-                  sizes="(min-width: 1024px) 180px, (min-width: 640px) 30vw, 45vw"
-                />
-              </Link>
-            );
-          })}
+                {brandBoardLogos.map((logo) => (
+                  <CarouselItem
+                    key={logo.id}
+                    className="basis-1/2 border-r border-[#d5c7bf] pl-0 last:border-r-0 sm:basis-1/4 lg:basis-1/6"
+                  >
+                    <Link
+                      href={`/brands?brand=${encodeURIComponent(logo.slug)}`}
+                      aria-label={`Explore ${logo.name}`}
+                      className="flex h-[128px] items-center justify-center px-3 py-3 transition hover:bg-[#fff1f1] sm:h-[154px]"
+                    >
+                      <Image
+                        src={logo.logo_src}
+                        alt={logo.name}
+                        width={280}
+                        height={120}
+                        quality={100}
+                        className="max-h-[96px] w-full object-contain object-center"
+                        sizes="(min-width: 1024px) 210px, (min-width: 640px) 25vw, 50vw"
+                      />
+                    </Link>
+                  </CarouselItem>
+                ))}
+              </CarouselContent>
+            </Carousel>
+          )}
         </div>
       </section>
 

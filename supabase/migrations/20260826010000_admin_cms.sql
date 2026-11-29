@@ -100,10 +100,18 @@ create table if not exists public.product_variants (
 );
 
 alter table public.hero_slides add column if not exists subtitle text;
+alter table public.hero_slides add column if not exists eyebrow text;
 alter table public.hero_slides add column if not exists button_label text default 'Shop Now';
 alter table public.hero_slides add column if not exists button_href text default '/espresso-machines';
 alter table public.hero_slides add column if not exists enabled boolean not null default true;
 alter table public.hero_slides add column if not exists media_id uuid references public.media (id) on delete set null;
+
+update public.hero_slides
+set eyebrow = 'Premium Quality',
+    subtitle = 'Elevate your coffee experience with the finest brands and professional equipment.',
+    button_label = 'Shop the Collection',
+    button_href = '/coffee'
+where title = 'Premium Coffee Collection';
 
 create table if not exists public.homepage_sections (
   id uuid primary key default gen_random_uuid(),
@@ -217,7 +225,19 @@ values
   ('top-seller', 'Top Seller', 'Best-selling products', '', '', null, true, 6),
   ('services', 'Machine Services', 'Internationally trained specialists for espresso machines and grinders', 'View services', '/services', '/images/machine-services-hero.png', true, 7),
   ('news', 'News & Events', 'Latest news on the homepage', '', '/news-events', null, true, 8),
-  ('brands', 'Brands', 'Brand logos on the homepage', '', '/brands', null, true, 9)
+  ('brands', 'Brands', 'Brand logos on the homepage', '', '/brands', null, true, 9),
+  ('hero', 'Homepage Hero', 'Homepage hero carousel', '', '', null, true, 10),
+  ('audience-cafe', 'Café', 'Premium coffee blends', 'Explore', '/coffee', '/images/cafe-interior.png', true, 11),
+  ('audience-restaurant', 'Restaurant', 'Complete dining solutions', 'Explore', '/espresso-machines?use=restaurant', '/images/journeyman-cafe-supplied-3.jpg', true, 12),
+  ('audience-machines', 'Espresso Machines', 'Professional grade machines', 'Explore', '/espresso-machines', '/images/home-espresso-machine.png', true, 13),
+  ('audience-training', 'Barista Training', 'Learn from the experts', 'Explore', '/training', '/images/home-barista-training.png', true, 14),
+  ('trust-premium', 'Premium Brands', 'Trusted worldwide', '', '', null, true, 15),
+  ('trust-delivery', 'Fast Delivery', 'Across the Philippines', '', '', null, true, 16),
+  ('trust-support', 'Expert Support', 'Always here to help', '', '', null, true, 17),
+  ('trust-secure', 'Secure Shopping', 'Shop with confidence', '', '', null, true, 18),
+  ('promo', 'Get 20% OFF', 'On selected coffee products', 'Shop the Deal', '/coffee', '/images/marcafe-roasted-beans.png', true, 19),
+  ('training-card', 'Barista Training', 'Learn. Practice. Master.', 'Enroll Now', '/training', '/images/training-hero.png', true, 20),
+  ('coffee-card', 'Marcafé', 'Premium Italian roasted coffee for every cup.', 'Explore Coffee', '/coffee', '/images/marcafe-roasted-beans.png', true, 21)
 on conflict (slug) do nothing;
 
 insert into public.services (name, slug, description, image_src, category, status, featured, sort_order)

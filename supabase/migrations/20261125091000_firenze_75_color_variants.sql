@@ -20,9 +20,9 @@ select
 from public.products as products
 cross join (
   values
-    ('Matt black', 0),
-    ('White', 1)
-) as variants(name, sort_order)
+    ('Matt black', '#292929', 0),
+    ('White', '#f5f5f5', 1)
+) as variants(name, color, sort_order)
 where products.slug = 'firenze-75'
   and not exists (
     select 1

@@ -217,6 +217,8 @@ export function GrinderProductPage({ slug }: { slug: string }) {
       : [{ src: product.src, alt: `${product.name} coffee grinder` }];
   const selectedProductImage = productImages[selectedImage] ?? productImages[0];
   const catalogSpecifications = technicalSpecificationRows(product.catalogDetails?.description);
+  const technicalSpecificationGroups =
+    product.catalogDetails?.technicalSpecifications ?? [];
   const productSpecifications = isFirenze75
     ? specifications
     : [
@@ -245,6 +247,12 @@ export function GrinderProductPage({ slug }: { slug: string }) {
     }
     return groups;
   }, []);
+  const variantCatalogs = (product.catalogDetails?.variants ?? []).flatMap((variant) =>
+    variant.catalog_files.map((file) => ({
+      ...file,
+      variantName: variant.name,
+    }))
+  );
 
   function scrollRelated(direction: -1 | 1) {
     if (!relatedRef.current) return;
@@ -409,15 +417,43 @@ export function GrinderProductPage({ slug }: { slug: string }) {
                         {group.variants?.map((variant) => (
                           <li
                             key={variant.name}
-                            className="rounded-full border border-[#f1d5da] bg-[#fff9f9] px-2 py-1 text-[9px] text-[#39313a]"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#f1d5da] bg-[#fff9f9] px-2 py-1 text-[9px] text-[#39313a]"
                           >
-                            {variant.color || variant.name}
+                            {variant.color ? (
+                              <span
+                                aria-hidden="true"
+                                className="size-3 rounded-full border border-black/15"
+                                style={{ backgroundColor: variant.color }}
+                              />
+                            ) : null}
+                            {variant.name}
                           </li>
                         ))}
                       </ul>
                     </div>
                   ))}
                 </div>
+              </div>
+            ) : null}
+            {variantCatalogs.length ? (
+              <div className="rounded-xl border border-[#f5dfe2] bg-white p-3">
+                <h2 className="text-[12px] font-bold">Download Catalogs</h2>
+                <ul className="mt-2 space-y-2">
+                  {variantCatalogs.map((catalog) => (
+                    <li
+                      key={catalog.path}
+                      className="flex items-center justify-between gap-2 text-[10px]"
+                    >
+                      <span className="min-w-0 truncate">{catalog.variantName}</span>
+                      <a
+                        href={catalog.download_url}
+                        className="shrink-0 font-semibold text-[#e50925] underline"
+                      >
+                        Download PDF
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : null}
             <button
@@ -505,7 +541,31 @@ export function GrinderProductPage({ slug }: { slug: string }) {
                 collection. Contact our team for model-specific details.
               </p>
             ) : activeTab === "specifications" ? (
-              isFirenze75 ? (
+              technicalSpecificationGroups.length ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {technicalSpecificationGroups.map((group, groupIndex) => (
+                    <section
+                      key={`${group.title}-${groupIndex}`}
+                      className="rounded-lg border border-[#f5dfe2] bg-white p-3"
+                    >
+                      <h3 className="text-[10px] font-bold uppercase tracking-wide text-[#39313a]">
+                        {group.title}
+                      </h3>
+                      <dl className="mt-2 space-y-1.5">
+                        {group.rows.map((row, rowIndex) => (
+                          <div
+                            key={`${row.label}-${rowIndex}`}
+                            className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"
+                          >
+                            <dt className="text-[#5b5660]">{row.label}</dt>
+                            <dd className="text-right font-medium">{row.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  ))}
+                </div>
+              ) : isFirenze75 ? (
                 <p>
                   75 mm flat burrs · 650 W motor · 1.5 kg bean hopper · 230 x 270 x 600 mm.
                 </p>

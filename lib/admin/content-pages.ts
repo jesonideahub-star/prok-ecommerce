@@ -1,0 +1,218 @@
+import type { Field } from "@/components/admin/entity-manager";
+
+type ContentPage = {
+  table: string;
+  title: string;
+  description: string;
+  labelKey?: string;
+  singularLabel?: string;
+  showStatus?: boolean;
+  assignedTo?: string;
+  defaults?: Record<string, unknown>;
+  fields: Field[];
+};
+
+const publishStatuses = [
+  { value: "published", label: "Published" },
+  { value: "draft", label: "Draft" },
+];
+
+export const contentPages: Record<string, ContentPage> = {
+  "products/categories": {
+    table: "categories",
+    title: "Product Categories",
+    singularLabel: "Product Category",
+    description: "Manage the categories available when assigning products.",
+    labelKey: "name",
+    showStatus: false,
+    defaults: { kind: "product", sort_order: 0 },
+    fields: [
+      { name: "name", label: "Category name", type: "text" },
+      { name: "slug", label: "Category slug", type: "text" },
+      { name: "sort_order", label: "Display order", type: "number" },
+    ],
+  },
+  brands: {
+    table: "brands",
+    title: "Brands",
+    description: "Manage brand details and upload brand logos.",
+    labelKey: "name",
+    assignedTo: "brands",
+    defaults: { status: "published", featured: false, sort_order: 0 },
+    fields: [
+      { name: "name", label: "Brand name", type: "text" },
+      { name: "slug", label: "URL slug", type: "text" },
+      { name: "description", label: "Description", type: "textarea" },
+      { name: "logo_src", label: "Brand logo", type: "image" },
+      {
+        name: "status",
+        label: "Status",
+        type: "select",
+        options: publishStatuses,
+      },
+      { name: "featured", label: "Featured", type: "checkbox" },
+      { name: "sort_order", label: "Display order", type: "number" },
+    ],
+  },
+  "homepage/sliders": {
+    table: "home_screens",
+    title: "Homepage Sliders",
+    description: "Manage the hero slides shown at the top of the homepage.",
+    labelKey: "title",
+    assignedTo: "homepage",
+    defaults: { fit: "cover", enabled: true, number: 0, sort_order: 0 },
+    fields: [
+      { name: "number", label: "Slide number", type: "number" },
+      { name: "link", label: "Slide link", type: "text" },
+      { name: "text", label: "Text", type: "textarea" },
+      { name: "eyebrow", label: "Eyebrow", type: "text" },
+      { name: "title", label: "Title", type: "text" },
+      { name: "subtitle", label: "Subtitle", type: "textarea" },
+      { name: "image_src", label: "Slide image", type: "image" },
+      { name: "alt", label: "Image description", type: "text" },
+      {
+        name: "fit",
+        label: "Image fit",
+        type: "select",
+        options: [
+          { value: "cover", label: "Cover" },
+          { value: "contain", label: "Contain" },
+        ],
+      },
+      { name: "button_label", label: "Button label", type: "text" },
+      { name: "button_href", label: "Button link", type: "text" },
+      { name: "enabled", label: "Show on homepage", type: "checkbox" },
+      { name: "sort_order", label: "Display order", type: "number" },
+    ],
+  },
+  "homepage/sections": {
+    table: "homepage_sections",
+    title: "Homepage Sections",
+    description: "Edit the homepage section titles, links, images, and visibility.",
+    labelKey: "title",
+    assignedTo: "homepage",
+    defaults: { enabled: true, sort_order: 0 },
+    fields: [
+      { name: "slug", label: "Section key", type: "text" },
+      { name: "title", label: "Title", type: "text" },
+      { name: "description", label: "Description", type: "textarea" },
+      { name: "button_label", label: "Button label", type: "text" },
+      { name: "button_href", label: "Button link", type: "text" },
+      { name: "image_src", label: "Section image", type: "image" },
+      { name: "enabled", label: "Show on homepage", type: "checkbox" },
+      { name: "sort_order", label: "Display order", type: "number" },
+    ],
+  },
+  services: {
+    table: "services",
+    title: "Services",
+    description: "Manage service listings displayed on the storefront.",
+    labelKey: "name",
+    assignedTo: "services",
+    defaults: { status: "published", featured: false, sort_order: 0 },
+    fields: [
+      { name: "name", label: "Service name", type: "text" },
+      { name: "slug", label: "URL slug", type: "text" },
+      { name: "description", label: "Description", type: "textarea" },
+      { name: "price", label: "Price", type: "number" },
+      { name: "image_src", label: "Service image", type: "image" },
+      { name: "category", label: "Category", type: "text" },
+      {
+        name: "status",
+        label: "Status",
+        type: "select",
+        options: publishStatuses,
+      },
+      { name: "featured", label: "Featured", type: "checkbox" },
+      { name: "sort_order", label: "Display order", type: "number" },
+    ],
+  },
+  training: {
+    table: "training_courses",
+    title: "Barista Training",
+    description: "Manage course details, schedules, instructors, and enrollment links.",
+    labelKey: "title",
+    assignedTo: "training",
+    defaults: { status: "published", featured: false, sort_order: 0 },
+    fields: [
+      { name: "title", label: "Course title", type: "text" },
+      { name: "description", label: "Short description", type: "textarea" },
+      { name: "category", label: "Category", type: "text" },
+      { name: "price", label: "Price", type: "number" },
+      { name: "duration", label: "Duration", type: "text" },
+      { name: "schedule", label: "Schedule", type: "text" },
+      { name: "instructor", label: "Instructor", type: "text" },
+      { name: "location", label: "Location", type: "text" },
+      { name: "overview", label: "Overview", type: "textarea" },
+      { name: "requirements", label: "Requirements", type: "textarea" },
+      { name: "learning_outcomes", label: "Learning outcomes", type: "textarea" },
+      { name: "enrollment_href", label: "Enrollment link", type: "text" },
+      { name: "contact_info", label: "Contact information", type: "text" },
+      { name: "image_src", label: "Course image", type: "image" },
+      {
+        name: "status",
+        label: "Status",
+        type: "select",
+        options: publishStatuses,
+      },
+      { name: "featured", label: "Featured", type: "checkbox" },
+      { name: "sort_order", label: "Display order", type: "number" },
+    ],
+  },
+  news: {
+    table: "news",
+    title: "News",
+    description: "Publish and edit news articles shown on the storefront.",
+    labelKey: "title",
+    assignedTo: "news",
+    defaults: { status: "published", featured: false, sort_order: 0 },
+    fields: [
+      { name: "title", label: "Title", type: "text" },
+      { name: "tag", label: "Tag", type: "text" },
+      { name: "category", label: "Category", type: "text" },
+      { name: "author", label: "Author", type: "text" },
+      { name: "date_label", label: "Display date", type: "text" },
+      { name: "published_at", label: "Publish date", type: "date" },
+      { name: "excerpt", label: "Excerpt", type: "textarea" },
+      { name: "content", label: "Article content", type: "textarea" },
+      { name: "href", label: "Article link", type: "text" },
+      { name: "image_src", label: "Article image", type: "image" },
+      { name: "alt", label: "Image description", type: "text" },
+      {
+        name: "status",
+        label: "Status",
+        type: "select",
+        options: publishStatuses,
+      },
+      { name: "featured", label: "Featured", type: "checkbox" },
+      { name: "sort_order", label: "Display order", type: "number" },
+    ],
+  },
+  events: {
+    table: "events",
+    title: "Events",
+    description: "Manage event details, dates, locations, and registration links.",
+    labelKey: "title",
+    assignedTo: "events",
+    defaults: { status: "published", featured: false, sort_order: 0 },
+    fields: [
+      { name: "title", label: "Event title", type: "text" },
+      { name: "description", label: "Description", type: "textarea" },
+      { name: "event_date", label: "Event date", type: "date" },
+      { name: "start_time", label: "Start time", type: "text" },
+      { name: "end_time", label: "End time", type: "text" },
+      { name: "location", label: "Location", type: "text" },
+      { name: "category", label: "Category", type: "text" },
+      { name: "registration_href", label: "Registration link", type: "text" },
+      { name: "image_src", label: "Event image", type: "image" },
+      {
+        name: "status",
+        label: "Status",
+        type: "select",
+        options: publishStatuses,
+      },
+      { name: "featured", label: "Featured", type: "checkbox" },
+      { name: "sort_order", label: "Display order", type: "number" },
+    ],
+  },
+};

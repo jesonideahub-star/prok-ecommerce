@@ -13,6 +13,11 @@ import {
   ShoppingCart,
 } from "lucide-react";
 
+import {
+  productCatalogsBucket,
+  readProductCatalogFiles,
+  type ProductCatalogFile,
+} from "@/lib/product-catalogs";
 import { createClient } from "@/lib/supabase/client";
 
 type ProductRow = {
@@ -51,12 +56,15 @@ type ProductImageRow = {
   sort_order: number;
 };
 
+type VariantCatalogDownload = ProductCatalogFile & { download_url: string };
+
 type ProductTab = "details" | "specifications" | "reviews";
 
 type EspressoMachineData = {
   product: ProductRow;
   detail: ProductDetailRow | null;
   images: ProductImageRow[];
+  variants: { name: string; catalogs: VariantCatalogDownload[] }[];
 };
 
 function publicUrl(value: string | null | undefined) {
@@ -108,7 +116,7 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
           return;
         }
 
-        const [detailResult, imagesResult] = await Promise.all([
+        const [detailResult, imagesResult, variantsResult] = await Promise.all([
           supabase
             .from("product_details")
             .select(
@@ -121,16 +129,31 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
             .select("image_src, alt, is_primary, sort_order")
             .eq("product_id", product.id)
             .order("sort_order"),
+          supabase
+            .from("product_variants")
+            .select("name, catalog_files, sort_order")
+            .eq("product_id", product.id)
+            .order("sort_order"),
         ]);
 
         if (detailResult.error) throw detailResult.error;
         if (imagesResult.error) throw imagesResult.error;
+        if (variantsResult.error) throw variantsResult.error;
 
         if (active) {
           setData({
             product,
             detail: detailResult.data,
             images: imagesResult.data ?? [],
+            variants: (variantsResult.data ?? []).map((variant) => ({
+              name: variant.name,
+              catalogs: readProductCatalogFiles(variant.catalog_files).map((file) => ({
+                ...file,
+                download_url: supabase.storage
+                  .from(productCatalogsBucket)
+                  .getPublicUrl(file.path, { download: file.file_name }).data.publicUrl,
+              })),
+            })),
           });
         }
       } catch (error) {
@@ -225,6 +248,9 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
   ]
     .map(([label, url]) => [label, publicUrl(url)] as const)
     .filter((item): item is readonly [string, string] => Boolean(item[1]));
+  const variantCatalogDownloads = data.variants.flatMap((variant) =>
+    variant.catalogs.map((catalog) => ({ ...catalog, variantName: variant.name }))
+  );
   const productDescription = displayValue(detail?.description) || product.description;
   const productUrl = publicUrl(detail?.url);
   const relatedProducts = [
@@ -423,6 +449,16 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
                 Download Catalog
               </a>
             ) : null}
+            {variantCatalogDownloads.map((catalog) => (
+              <a
+                key={catalog.path}
+                href={catalog.download_url}
+                className="inline-flex min-h-9 items-center justify-center gap-2 rounded-full border border-[#ed1027] px-4 py-2 text-[12px] font-bold text-[#e50925] transition-colors hover:bg-[#fff0f1]"
+              >
+                <ArrowDownToLine className="size-4" />
+                Download {catalog.variantName} Catalog
+              </a>
+            ))}
             {productUrl ? (
               <a
                 href={productUrl}

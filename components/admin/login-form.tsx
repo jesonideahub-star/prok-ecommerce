@@ -17,18 +17,25 @@ export function AdminLoginForm() {
     searchParams.get("error") === "setup"
       ? "Admin tables are not installed yet. Paste supabase/admin.sql into the Supabase SQL editor, run it, then sign in again."
       : searchParams.get("error") === "not-admin"
-        ? "This account is not an admin. The first person to sign in becomes admin."
+        ? "This Supabase account is not linked to an admin_users entry. Add its Auth user ID to admin_users, then sign in again."
         : ""
   );
   const [busy, setBusy] = useState(false);
-  const next = searchParams.get("next") || "/admin";
+  const requestedNext = searchParams.get("next");
+  const next =
+    requestedNext === "/admin" || requestedNext?.startsWith("/admin/")
+      ? requestedNext
+      : "/admin";
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     const supabase = createClient();
-    const { error: signError } = await supabase.auth.signInWithPassword({ email, password });
+    const { data: signIn, error: signError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
     if (signError) {
       const { error: signUpError } = await supabase.auth.signUp({ email, password });
       if (signUpError) {
@@ -42,15 +49,54 @@ export function AdminLoginForm() {
         setError("Account created. Confirm the email in Supabase Auth if required, then sign in.");
         return;
       }
+      if (!again.data.user) {
+        setBusy(false);
+        setError("Supabase Auth did not return a signed-in user. Please try signing in again.");
+        return;
+      }
     }
-    const { error: claimError } = await supabase.rpc("claim_first_admin");
-    if (claimError) {
+
+    const user = signIn.user ?? (await supabase.auth.getUser()).data.user;
+    if (!user) {
+      setBusy(false);
+      setError("Could not verify the signed-in Supabase account. Please try again.");
+      return;
+    }
+
+    const { data: admin, error: adminLookupError } = await supabase
+      .from("admin_users")
+      .select("user_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (adminLookupError) {
       setBusy(false);
       setError(
         "Admin tables are not installed yet. Paste supabase/admin.sql into the Supabase SQL editor, run it, then sign in again."
       );
       return;
     }
+
+    if (!admin) {
+      const { data: claimed, error: claimError } = await supabase.rpc(
+        "claim_first_admin"
+      );
+      if (claimError) {
+        setBusy(false);
+        setError(
+          "Admin tables are not installed yet. Paste supabase/admin.sql into the Supabase SQL editor, run it, then sign in again."
+        );
+        return;
+      }
+      if (!claimed) {
+        const { error: signOutError } = await supabase.auth.signOut();
+        setBusy(false);
+        setError(
+          `This Supabase account is not linked to an admin_users entry. Add user ID ${user.id} with email ${user.email ?? email} to public.admin_users.${signOutError ? ` Sign-out failed: ${signOutError.message}` : ""}`
+        );
+        return;
+      }
+    }
+
     router.replace(next);
     router.refresh();
   }
@@ -85,8 +131,9 @@ export function AdminLoginForm() {
         {busy ? "Signing in…" : "Sign in"}
       </Button>
       <p className="text-xs leading-5 text-zinc-500">
-        The first successful login becomes the site admin. After that, add more admins from Settings
-        or in Supabase <code>admin_users</code>.
+        Sign-in uses Supabase Auth. If <code>admin_users</code> is empty, the first signed-in
+        account can be registered as the initial admin. Otherwise, your Auth user must already
+        be linked in <code>admin_users</code>.
       </p>
     </form>
   );

@@ -14,11 +14,13 @@ export function MediaPicker({
   value,
   onChange,
   assignedTo,
+  onBusyChange,
 }: {
   label: string;
   value?: string | null;
   onChange: (src: string) => void;
   assignedTo?: string;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -26,28 +28,44 @@ export function MediaPicker({
   async function onFile(file: File | undefined) {
     if (!file) return;
     setBusy(true);
+    onBusyChange?.(true);
     setError("");
-    const supabase = createClient();
-    const safe = file.name.replace(/[^\w.\-]+/g, "-").toLowerCase();
-    const path = `cms/${Date.now()}-${safe}`;
-    const upload = await supabase.storage.from("images").upload(path, file, {
-      cacheControl: "31536000",
-      upsert: false,
-    });
-    if (upload.error) {
+    try {
+      const supabase = createClient();
+      const safe = file.name.replace(/[^\w.\-]+/g, "-").toLowerCase();
+      const path = `cms/${Date.now()}-${safe}`;
+      const upload = await supabase.storage.from("images").upload(path, file, {
+        cacheControl: "31536000",
+        upsert: false,
+      });
+      if (upload.error) {
+        setError(upload.error.message);
+        return;
+      }
+      const src = mediaPublicPath(path);
+      const mediaInsert = await supabase.from("media").insert({
+        file_name: file.name,
+        storage_path: path,
+        assigned_to: assignedTo ?? null,
+        alt: file.name.replace(/\.[^.]+$/, ""),
+      });
+      if (mediaInsert.error) {
+        const cleanup = await supabase.storage.from("images").remove([path]);
+        setError(
+          cleanup.error
+            ? `${mediaInsert.error.message} Uploaded file cleanup failed: ${cleanup.error.message}`
+            : mediaInsert.error.message
+        );
+        return;
+      }
+
+      onChange(src);
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Unable to upload this image.");
+    } finally {
       setBusy(false);
-      setError(upload.error.message);
-      return;
+      onBusyChange?.(false);
     }
-    const src = mediaPublicPath(path);
-    await supabase.from("media").insert({
-      file_name: file.name,
-      storage_path: path,
-      assigned_to: assignedTo ?? null,
-      alt: file.name.replace(/\.[^.]+$/, ""),
-    });
-    onChange(src);
-    setBusy(false);
   }
 
   return (

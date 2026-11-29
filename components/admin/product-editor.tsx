@@ -8,9 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { mediaPublicPath, slugify } from "@/lib/admin/utils";
+import {
+  productCatalogsBucket,
+  readProductCatalogFiles,
+  type ProductCatalogFile,
+} from "@/lib/product-catalogs";
 import { createClient } from "@/lib/supabase/client";
 
 type Brand = { id: string; name: string };
+type Category = { name: string; slug: string };
 type Variant = {
   id?: string;
   name: string;
@@ -21,8 +27,41 @@ type Variant = {
   price: number | "";
   stock: number | "";
   image_src: string;
+  catalog_files: (ProductCatalogFile & { download_url: string })[];
 };
+type VariantRow = Omit<Variant, "catalog_files"> & { catalog_files: unknown };
+type SpecificationRow = { label: string; value: string };
+type SpecificationGroup = { title: string; rows: SpecificationRow[] };
+type ColourGroup = "Standard Colours" | "Special Colours";
+type AvailableColour = { name: string; color: string; group: ColourGroup };
 type ExtraImage = { id?: string; image_src: string; alt: string; is_primary: boolean };
+
+const colourGroups: ColourGroup[] = ["Standard Colours", "Special Colours"];
+
+function isColourGroup(value: string): value is ColourGroup {
+  return colourGroups.some((group) => group === value);
+}
+
+function readSpecificationGroups(value: unknown): SpecificationGroup[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((group) => {
+    if (!group || typeof group !== "object") return [];
+    const record = group as Record<string, unknown>;
+    if (typeof record.title !== "string" || !Array.isArray(record.rows)) return [];
+
+    const rows = record.rows.flatMap((row) => {
+      if (!row || typeof row !== "object") return [];
+      const specification = row as Record<string, unknown>;
+      if (typeof specification.label !== "string" || typeof specification.value !== "string") {
+        return [];
+      }
+      return [{ label: specification.label, value: specification.value }];
+    });
+
+    return [{ title: record.title, rows }];
+  });
+}
 
 const emptyVariant = (): Variant => ({
   name: "",
@@ -33,12 +72,26 @@ const emptyVariant = (): Variant => ({
   price: "",
   stock: 0,
   image_src: "",
+  catalog_files: [],
 });
+
+const fallbackProductCategories: Category[] = [
+  { name: "Espresso Machines", slug: "espresso_machine" },
+  { name: "Grinders", slug: "grinder" },
+  { name: "Coffee", slug: "coffee" },
+  { name: "Flavours", slug: "flavour" },
+];
 
 export function ProductEditor({ productId }: { productId?: string }) {
   const router = useRouter();
   const [brands, setBrands] = useState<Brand[]>([]);
+  const [categories, setCategories] = useState(fallbackProductCategories);
+  const [categoryError, setCategoryError] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loadingProduct, setLoadingProduct] = useState(Boolean(productId));
+  const [productReady, setProductReady] = useState(!productId);
+  const [savedProductId, setSavedProductId] = useState(productId);
   const [form, setForm] = useState({
     name: "",
     slug: "",
@@ -56,8 +109,12 @@ export function ProductEditor({ productId }: { productId?: string }) {
     is_top_seller: false,
   });
   const [variants, setVariants] = useState<Variant[]>([]);
+  const [specificationGroups, setSpecificationGroups] = useState<SpecificationGroup[]>([]);
+  const [availableColours, setAvailableColours] = useState<AvailableColour[]>([]);
   const [images, setImages] = useState<ExtraImage[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadingCatalogs, setUploadingCatalogs] = useState(false);
+  const [catalogFilesToDelete, setCatalogFilesToDelete] = useState<string[]>([]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -69,48 +126,128 @@ export function ProductEditor({ productId }: { productId?: string }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
+
+    async function loadCategories() {
+      try {
+        const { data, error: loadError } = await createClient()
+          .from("categories")
+          .select("name, slug")
+          .eq("kind", "product")
+          .order("sort_order", { ascending: true })
+          .order("name", { ascending: true });
+
+        if (loadError) throw loadError;
+        if (active && data?.length) setCategories(data as Category[]);
+      } catch (loadError) {
+        if (active) {
+          setCategoryError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load product categories."
+          );
+        }
+      }
+    }
+
+    void loadCategories();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!productId) return;
-    const supabase = createClient();
-    void (async () => {
-      const { data, error: loadError } = await supabase.from("products").select("*").eq("id", productId).single();
-      if (loadError) {
-        setError(loadError.message);
-        return;
+    let active = true;
+
+    async function loadProduct() {
+      try {
+        const supabase = createClient();
+        const { data, error: loadError } = await supabase
+          .from("products")
+          .select("*")
+          .eq("id", productId)
+          .single();
+        if (loadError) throw loadError;
+
+        const [extras, variantRows] = await Promise.all([
+          supabase
+            .from("product_images")
+            .select("*")
+            .eq("product_id", productId)
+            .order("sort_order"),
+          supabase
+            .from("product_variants")
+            .select("*")
+            .eq("product_id", productId)
+            .order("sort_order"),
+        ]);
+        if (extras.error) throw extras.error;
+        if (variantRows.error) throw variantRows.error;
+        if (!active) return;
+
+        setForm({
+          name: data.name ?? "",
+          slug: data.slug ?? "",
+          description: data.description ?? "",
+          category: data.category ?? "coffee",
+          brand_id: data.brand_id ?? "",
+          sku: data.sku ?? "",
+          price: data.price ?? "",
+          sale_price: data.sale_price ?? "",
+          stock: data.stock ?? 0,
+          image_src: data.image_src ?? "",
+          status: data.status ?? "published",
+          is_featured: Boolean(data.is_featured),
+          is_new: Boolean(data.is_new),
+          is_top_seller: Boolean(data.is_top_seller),
+        });
+        setSpecificationGroups(readSpecificationGroups(data.technical_specifications));
+        const gallery = (extras.data as ExtraImage[]) ?? [];
+        if (gallery.length) {
+          setImages(gallery);
+        } else if (data.image_src) {
+          setImages([{ image_src: data.image_src, alt: data.name ?? "", is_primary: true }]);
+        }
+        const loadedVariants = ((variantRows.data as VariantRow[]) ?? []).map((variant) => ({
+          ...variant,
+          catalog_files: readProductCatalogFiles(variant.catalog_files).map((file) => ({
+            ...file,
+            download_url: supabase.storage
+              .from(productCatalogsBucket)
+              .getPublicUrl(file.path, { download: file.file_name }).data.publicUrl,
+          })),
+        }));
+        setVariants(loadedVariants.filter((variant) => !isColourGroup(variant.option_label)));
+        setAvailableColours(
+          loadedVariants.flatMap((variant) =>
+            isColourGroup(variant.option_label)
+              ? [{
+                  name: variant.name,
+                  color: variant.color ?? "",
+                  group: variant.option_label,
+                }]
+              : []
+          )
+        );
+        setProductReady(true);
+      } catch (loadError) {
+        if (active) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load this product."
+          );
+        }
+      } finally {
+        if (active) setLoadingProduct(false);
       }
-      setForm({
-        name: data.name ?? "",
-        slug: data.slug ?? "",
-        description: data.description ?? "",
-        category: data.category ?? "coffee",
-        brand_id: data.brand_id ?? "",
-        sku: data.sku ?? "",
-        price: data.price ?? "",
-        sale_price: data.sale_price ?? "",
-        stock: data.stock ?? 0,
-        image_src: data.image_src ?? "",
-        status: data.status ?? "published",
-        is_featured: Boolean(data.is_featured),
-        is_new: Boolean(data.is_new),
-        is_top_seller: Boolean(data.is_top_seller),
-      });
-      const extras = await supabase
-        .from("product_images")
-        .select("*")
-        .eq("product_id", productId)
-        .order("sort_order");
-      const gallery = (extras.data as ExtraImage[]) ?? [];
-      if (gallery.length) {
-        setImages(gallery);
-      } else if (data.image_src) {
-        setImages([{ image_src: data.image_src, alt: data.name ?? "", is_primary: true }]);
-      }
-      const variantRows = await supabase
-        .from("product_variants")
-        .select("*")
-        .eq("product_id", productId)
-        .order("sort_order");
-      setVariants((variantRows.data as Variant[]) ?? []);
-    })();
+    }
+
+    void loadProduct();
+    return () => {
+      active = false;
+    };
   }, [productId]);
 
   async function uploadFiles(fileList: FileList | null) {
@@ -153,63 +290,153 @@ export function ProductEditor({ productId }: { productId?: string }) {
     setUploading(false);
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  async function uploadVariantCatalogs(index: number, fileList: FileList | null) {
+    if (!fileList?.length || uploadingCatalogs) return;
+    if (!variants[index]?.name.trim()) {
+      setError("Enter a variant name before uploading its catalog.");
+      return;
+    }
+    setUploadingCatalogs(true);
     setError("");
-    const supabase = createClient();
-    const gallery = images.filter((item) => item.image_src);
-    const primary = gallery.find((item) => item.is_primary) ?? gallery[0];
-    const payload = {
-      name: form.name,
-      slug: form.slug || slugify(form.name),
-      description: form.description || null,
-      category: form.category,
-      brand_id: form.brand_id || null,
-      sku: form.sku || null,
-      price: form.price === "" ? null : Number(form.price),
-      sale_price: form.sale_price === "" ? null : Number(form.sale_price),
-      stock: form.stock === "" ? 0 : Number(form.stock),
-      image_src: primary?.image_src || form.image_src || null,
-      status: form.status,
-      is_featured: form.is_featured,
-      is_new: form.is_new,
-      is_top_seller: form.is_top_seller,
-    };
 
-    let id = productId;
-    if (id) {
-      const { error: saveError } = await supabase.from("products").update(payload).eq("id", id);
-      if (saveError) {
-        setError(saveError.message);
-        return;
+    const bucket = createClient().storage.from(productCatalogsBucket);
+    const uploaded: (ProductCatalogFile & { download_url: string })[] = [];
+    const uploadErrors: string[] = [];
+
+    for (const file of Array.from(fileList)) {
+      if (!file.name.toLowerCase().endsWith(".pdf") || file.size > 50 * 1024 * 1024) {
+        uploadErrors.push(`${file.name}: select a PDF that is 50 MB or smaller.`);
+        continue;
       }
-    } else {
-      const { data, error: saveError } = await supabase.from("products").insert(payload).select("id").single();
-      if (saveError || !data) {
-        setError(saveError?.message ?? "Could not create product");
-        return;
+
+      try {
+        const signature = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
+        if (signature !== "%PDF-") {
+          uploadErrors.push(`${file.name}: this file is not a valid PDF.`);
+          continue;
+        }
+
+        const safeName = file.name.replace(/[^\w.\-]+/g, "-");
+        const path = `variants/${crypto.randomUUID()}-${safeName}`;
+        const { error: uploadError } = await bucket.upload(path, file, {
+          cacheControl: "31536000",
+          contentType: "application/pdf",
+          upsert: false,
+        });
+        if (uploadError) {
+          uploadErrors.push(`${file.name}: ${uploadError.message}`);
+          continue;
+        }
+        uploaded.push({
+          path,
+          file_name: file.name,
+          download_url: bucket.getPublicUrl(path, { download: file.name }).data.publicUrl,
+        });
+      } catch (uploadError) {
+        uploadErrors.push(
+          `${file.name}: ${
+            uploadError instanceof Error ? uploadError.message : "The PDF upload failed."
+          }`
+        );
       }
-      id = data.id;
     }
 
-    await supabase.from("product_images").delete().eq("product_id", id);
-    if (gallery.length) {
-      await supabase.from("product_images").insert(
-        gallery.map((item, index) => ({
-          product_id: id,
-          image_src: item.image_src,
-          alt: item.alt,
-          is_primary: item.is_primary || index === 0,
-          sort_order: index,
-        }))
+    if (uploaded.length) {
+      setVariants((current) =>
+        current.map((variant, variantIndex) =>
+          variantIndex === index
+            ? { ...variant, catalog_files: [...variant.catalog_files, ...uploaded] }
+            : variant
+        )
       );
     }
+    if (uploadErrors.length) setError(uploadErrors.join(" "));
+    setUploadingCatalogs(false);
+  }
 
-    await supabase.from("product_variants").delete().eq("product_id", id);
-    if (variants.length) {
-      await supabase.from("product_variants").insert(
-        variants
-          .filter((item) => item.name)
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (saving || uploading || uploadingCatalogs || loadingProduct || !productReady) return;
+    setSaving(true);
+    setError("");
+    try {
+      const supabase = createClient();
+      const gallery = images.filter((item) => item.image_src);
+      const primary = gallery.find((item) => item.is_primary) ?? gallery[0];
+      const payload = {
+        name: form.name,
+        slug: form.slug || slugify(form.name),
+        description: form.description || null,
+        technical_specifications: specificationGroups
+          .map((group) => ({
+            title: group.title.trim(),
+            rows: group.rows
+              .map((row) => ({ label: row.label.trim(), value: row.value.trim() }))
+              .filter((row) => row.label && row.value),
+          }))
+          .filter((group) => group.title && group.rows.length > 0),
+        category: form.category,
+        brand_id: form.brand_id || null,
+        sku: form.sku || null,
+        price: form.price === "" ? null : Number(form.price),
+        sale_price: form.sale_price === "" ? null : Number(form.sale_price),
+        stock: form.stock === "" ? 0 : Number(form.stock),
+        image_src: primary?.image_src || form.image_src || null,
+        status: form.status,
+        is_featured: form.is_featured,
+        is_new: form.is_new,
+        is_top_seller: form.is_top_seller,
+      };
+
+      let id = savedProductId;
+      if (id) {
+        const { data, error: saveError } = await supabase
+          .from("products")
+          .update(payload)
+          .eq("id", id)
+          .select("id")
+          .single();
+        if (saveError) throw saveError;
+        id = data.id;
+      } else {
+        const { data, error: saveError } = await supabase
+          .from("products")
+          .insert(payload)
+          .select("id")
+          .single();
+        if (saveError) throw saveError;
+        id = data.id;
+        setSavedProductId(id);
+      }
+
+      const { error: deleteImagesError } = await supabase
+        .from("product_images")
+        .delete()
+        .eq("product_id", id);
+      if (deleteImagesError) throw deleteImagesError;
+      if (gallery.length) {
+        const { error: saveImagesError } = await supabase
+          .from("product_images")
+          .insert(
+            gallery.map((item, index) => ({
+              product_id: id,
+              image_src: item.image_src,
+              alt: item.alt,
+              is_primary: item.is_primary || index === 0,
+              sort_order: index,
+            }))
+          );
+        if (saveImagesError) throw saveImagesError;
+      }
+
+      const { error: deleteVariantsError } = await supabase
+        .from("product_variants")
+        .delete()
+        .eq("product_id", id);
+      if (deleteVariantsError) throw deleteVariantsError;
+      const savedVariants = [
+        ...variants
+          .filter((item) => item.name.trim())
           .map((item, index) => ({
             product_id: id,
             name: item.name,
@@ -220,22 +447,77 @@ export function ProductEditor({ productId }: { productId?: string }) {
             price: item.price === "" ? null : Number(item.price),
             stock: item.stock === "" ? 0 : Number(item.stock),
             image_src: item.image_src || null,
+            catalog_files: item.catalog_files.map(({ path, file_name }) => ({ path, file_name })),
             sort_order: index,
-          }))
-      );
-    }
+          })),
+        ...availableColours
+          .filter((colour) => colour.name.trim())
+          .map((colour, index) => ({
+            product_id: id,
+            name: colour.name.trim(),
+            sku: null,
+            size: null,
+            color: colour.color.trim() || null,
+            option_label: colour.group,
+            price: null,
+            stock: 0,
+            image_src: null,
+            catalog_files: [],
+            sort_order: variants.length + index,
+          })),
+      ];
+      if (savedVariants.length) {
+        const { error: saveVariantsError } = await supabase
+          .from("product_variants")
+          .insert(savedVariants);
+        if (saveVariantsError) throw saveVariantsError;
+      }
 
-    router.push("/admin/products");
-    router.refresh();
+      if (catalogFilesToDelete.length) {
+        const { error: deleteCatalogFilesError } = await supabase.storage
+          .from(productCatalogsBucket)
+          .remove(catalogFilesToDelete);
+        if (deleteCatalogFilesError) throw deleteCatalogFilesError;
+      }
+
+      router.push("/admin/products");
+      router.refresh();
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : "Could not save product."
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <form onSubmit={(event) => void save(event)} className="space-y-8">
       <div className="flex items-center justify-between">
         <h1 className="font-serif text-3xl text-[#2b2118]">{productId ? "Edit product" : "Add product"}</h1>
-        <Button type="submit">Save product</Button>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving || uploading || uploadingCatalogs}
+            onClick={() => router.push("/admin/products")}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={saving || uploading || uploadingCatalogs || loadingProduct || !productReady}
+          >
+            {loadingProduct ? "Loading…" : saving ? "Saving…" : "Save product"}
+          </Button>
+        </div>
       </div>
       {error ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+      {categoryError ? (
+        <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Product categories could not be loaded: {categoryError}
+        </p>
+      ) : null}
 
       <section className="grid gap-4 rounded-xl border border-[#eadfce] bg-white p-5 md:grid-cols-2">
         <h2 className="md:col-span-2 font-serif text-xl">Details</h2>
@@ -262,10 +544,14 @@ export function ProductEditor({ productId }: { productId?: string }) {
             value={form.category}
             onChange={(event) => setForm({ ...form, category: event.target.value })}
           >
-            <option value="espresso_machine">Espresso Machines</option>
-            <option value="grinder">Grinders</option>
-            <option value="coffee">Coffee</option>
-            <option value="flavour">Flavours</option>
+            {!categories.some((category) => category.slug === form.category) ? (
+              <option value={form.category}>{form.category.replaceAll("_", " ")}</option>
+            ) : null}
+            {categories.map((category) => (
+              <option key={category.slug} value={category.slug}>
+                {category.name}
+              </option>
+            ))}
           </select>
         </label>
         <label className="space-y-1.5">
@@ -448,10 +734,219 @@ export function ProductEditor({ productId }: { productId?: string }) {
         )}
       </section>
 
+      <section className="space-y-4 rounded-xl border border-[#eadfce] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-xl">Technical Specifications</h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              Organize product specifications into titled groups.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              setSpecificationGroups((groups) => [...groups, { title: "", rows: [{ label: "", value: "" }] }])
+            }
+          >
+            Add group
+          </Button>
+        </div>
+        {specificationGroups.map((group, groupIndex) => (
+          <div key={groupIndex} className="space-y-3 rounded-lg border border-[#eadfce] p-3">
+            <div className="flex items-center gap-2">
+              <Input
+                aria-label="Specification group name"
+                placeholder="Group name (e.g. BURRS)"
+                value={group.title}
+                onChange={(event) =>
+                  setSpecificationGroups((groups) =>
+                    groups.map((item, index) =>
+                      index === groupIndex ? { ...item, title: event.target.value } : item
+                    )
+                  )
+                }
+              />
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() =>
+                  setSpecificationGroups((groups) => groups.filter((_, index) => index !== groupIndex))
+                }
+              >
+                Remove group
+              </Button>
+            </div>
+            {group.rows.map((row, rowIndex) => (
+              <div key={rowIndex} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <Input
+                  aria-label="Specification label"
+                  placeholder="Specification"
+                  value={row.label}
+                  onChange={(event) =>
+                    setSpecificationGroups((groups) =>
+                      groups.map((item, index) =>
+                        index === groupIndex
+                          ? {
+                              ...item,
+                              rows: item.rows.map((specification, specificationIndex) =>
+                                specificationIndex === rowIndex
+                                  ? { ...specification, label: event.target.value }
+                                  : specification
+                              ),
+                            }
+                          : item
+                      )
+                    )
+                  }
+                />
+                <Input
+                  aria-label="Specification value"
+                  placeholder="Value"
+                  value={row.value}
+                  onChange={(event) =>
+                    setSpecificationGroups((groups) =>
+                      groups.map((item, index) =>
+                        index === groupIndex
+                          ? {
+                              ...item,
+                              rows: item.rows.map((specification, specificationIndex) =>
+                                specificationIndex === rowIndex
+                                  ? { ...specification, value: event.target.value }
+                                  : specification
+                              ),
+                            }
+                          : item
+                      )
+                    )
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={group.rows.length === 1}
+                  onClick={() =>
+                    setSpecificationGroups((groups) =>
+                      groups.map((item, index) =>
+                        index === groupIndex
+                          ? { ...item, rows: item.rows.filter((_, i) => i !== rowIndex) }
+                          : item
+                      )
+                    )
+                  }
+                >
+                  Remove row
+                </Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setSpecificationGroups((groups) =>
+                  groups.map((item, index) =>
+                    index === groupIndex
+                      ? { ...item, rows: [...item.rows, { label: "", value: "" }] }
+                      : item
+                  )
+                )
+              }
+            >
+              Add specification
+            </Button>
+          </div>
+        ))}
+      </section>
+
+      <section className="space-y-4 rounded-xl border border-[#eadfce] bg-white p-5">
+        <div>
+          <h2 className="font-serif text-xl">Available Colours</h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            Add colour names and optional CSS colour values for the product page swatches.
+          </p>
+        </div>
+        {colourGroups.map((group) => {
+          const groupColours = availableColours
+            .map((colour, index) => ({ colour, index }))
+            .filter(({ colour }) => colour.group === group);
+
+          return (
+            <div key={group} className="space-y-2 rounded-lg border border-[#eadfce] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-medium">{group}</h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setAvailableColours((colours) => [...colours, { name: "", color: "", group }])
+                  }
+                >
+                  Add colour
+                </Button>
+              </div>
+              {groupColours.map(({ colour, index }) => (
+                <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                  <Input
+                    aria-label={`${group} colour name`}
+                    placeholder="Colour name"
+                    value={colour.name}
+                    onChange={(event) =>
+                      setAvailableColours((colours) =>
+                        colours.map((item, i) =>
+                          i === index ? { ...item, name: event.target.value } : item
+                        )
+                      )
+                    }
+                  />
+                  <div className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="size-6 shrink-0 rounded-full border border-zinc-300"
+                      style={{ backgroundColor: colour.color || "transparent" }}
+                    />
+                    <Input
+                      aria-label={`${group} colour value`}
+                      placeholder="Colour value (e.g. #262626)"
+                      value={colour.color}
+                      onChange={(event) =>
+                        setAvailableColours((colours) =>
+                          colours.map((item, i) =>
+                            i === index ? { ...item, color: event.target.value } : item
+                          )
+                        )
+                      }
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() =>
+                      setAvailableColours((colours) => colours.filter((_, i) => i !== index))
+                    }
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </section>
+
       <section className="space-y-3 rounded-xl border border-[#eadfce] bg-white p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-serif text-xl">Variants</h2>
-          <Button type="button" variant="outline" onClick={() => setVariants((value) => [...value, emptyVariant()])}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving || uploadingCatalogs}
+            onClick={() => setVariants((value) => [...value, emptyVariant()])}
+          >
             Add variant
           </Button>
         </div>
@@ -472,7 +967,82 @@ export function ProductEditor({ productId }: { productId?: string }) {
                 onChange={(image_src) => setVariants((value) => value.map((item, i) => (i === index ? { ...item, image_src } : item)))}
               />
             </div>
-            <Button type="button" variant="destructive" size="sm" onClick={() => setVariants((value) => value.filter((_, i) => i !== index))}>
+            <div className="space-y-2 md:col-span-3">
+              <div>
+                <Label>Variant PDF catalogs</Label>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Upload PDF files up to 50 MB. Saved catalogs can be downloaded here and from the product page.
+                </p>
+              </div>
+              <Input
+                type="file"
+                accept=".pdf,application/pdf"
+                multiple
+                aria-label="Upload variant PDF catalogs"
+                disabled={saving || uploadingCatalogs}
+                onChange={(event) => {
+                  void uploadVariantCatalogs(index, event.currentTarget.files);
+                  event.currentTarget.value = "";
+                }}
+              />
+              {uploadingCatalogs ? (
+                <p role="status" className="text-sm text-zinc-500">Uploading catalog PDFs…</p>
+              ) : null}
+              {variant.catalog_files.length ? (
+                <ul className="space-y-2">
+                  {variant.catalog_files.map((file, fileIndex) => (
+                    <li
+                      key={file.path}
+                      className="flex flex-wrap items-center gap-3 rounded-lg border border-[#eadfce] px-3 py-2 text-sm"
+                    >
+                      <span className="min-w-0 flex-1 truncate">{file.file_name}</span>
+                      <a
+                        href={file.download_url}
+                        className="font-medium text-[#d0122d] underline"
+                      >
+                        Download PDF
+                      </a>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={saving || uploadingCatalogs}
+                        onClick={() => {
+                          setCatalogFilesToDelete((paths) =>
+                            paths.includes(file.path) ? paths : [...paths, file.path]
+                          );
+                          setVariants((current) =>
+                            current.map((item, variantIndex) =>
+                              variantIndex === index
+                                ? {
+                                    ...item,
+                                    catalog_files: item.catalog_files.filter(
+                                      (_, currentFileIndex) => currentFileIndex !== fileIndex
+                                    ),
+                                  }
+                                : item
+                            )
+                          );
+                        }}
+                      >
+                        Remove PDF
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={saving || uploadingCatalogs}
+              onClick={() => {
+                const removedPaths = variant.catalog_files.map((file) => file.path);
+                setCatalogFilesToDelete((paths) => [...new Set([...paths, ...removedPaths])]);
+                setVariants((value) => value.filter((_, i) => i !== index));
+              }}
+            >
               Remove variant
             </Button>
           </div>

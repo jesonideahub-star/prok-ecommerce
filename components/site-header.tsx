@@ -23,8 +23,14 @@ import { FlavourMenu } from "@/components/flavour-menu";
 import { GrinderMenu } from "@/components/grinder-menu";
 import { SiteLogo } from "@/components/site-logo";
 import { Input } from "@/components/ui/input";
+import { createClient } from "@/lib/supabase/client";
 import {
-  brandPageHref,
+  DEFAULT_NAVIGATION_MENU_CONTENT,
+  isNavigationMenuKey,
+  normalizeNavigationPopupContent,
+  type NavigationMenuKey,
+} from "@/lib/navigation-menu-content";
+import {
   headerNavOrder,
   navDisplayLabel,
   navItems,
@@ -68,6 +74,23 @@ function isBrandsMega(item: NavItem): item is BrandsMega {
 
 function hasDropdown(item: NavItem) {
   return hasChildren(item) || isCatalogMega(item) || isBrandsMega(item);
+}
+
+function menuKeyForLabel(label: string): NavigationMenuKey | null {
+  switch (label) {
+    case "Brands":
+      return "brands";
+    case "Espresso Machines":
+      return "espresso-machines";
+    case "Grinders":
+      return "grinders";
+    case "Coffee":
+      return "coffee";
+    case "Flavours":
+      return "flavours";
+    default:
+      return null;
+  }
 }
 
 function pathMatches(pathname: string, href: string) {
@@ -176,9 +199,42 @@ export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
   const [mega, setMega] = useState<string | null>(null);
+  const [navigationContent, setNavigationContent] = useState(
+    DEFAULT_NAVIGATION_MENU_CONTENT
+  );
   const pathname = usePathname();
 
   const openItem = navItems.find((item) => item.label === mega);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadNavigationContent() {
+      const { data, error } = await createClient()
+        .from("navigation_menu_content")
+        .select("menu_key, content");
+      if (error) {
+        console.error("Unable to load navigation popup content.", error);
+        return;
+      }
+
+      const nextContent = { ...DEFAULT_NAVIGATION_MENU_CONTENT };
+      for (const row of data ?? []) {
+        if (isNavigationMenuKey(row.menu_key)) {
+          nextContent[row.menu_key] = normalizeNavigationPopupContent(
+            row.menu_key,
+            row.content
+          );
+        }
+      }
+      if (active) setNavigationContent(nextContent);
+    }
+
+    void loadNavigationContent();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -307,31 +363,34 @@ export function SiteHeader() {
 
       {openItem && isBrandsMega(openItem) ? (
         <div className="absolute inset-x-0 top-full border-t border-[#FCE4E7] shadow-[0_18px_40px_rgba(215,25,45,0.12)]">
-          <BrandsMenu brands={openItem.brands} onNavigate={close} />
+          <BrandsMenu content={navigationContent.brands} onNavigate={close} />
         </div>
       ) : null}
 
       {openItem && isCatalogMega(openItem) && openItem.label === "Coffee" ? (
         <div className="absolute inset-x-0 top-full border-t border-[#FCE4E7] shadow-[0_18px_40px_rgba(215,25,45,0.12)]">
-          <CoffeeMenu onNavigate={close} />
+          <CoffeeMenu content={navigationContent.coffee} onNavigate={close} />
         </div>
       ) : null}
 
       {openItem && isCatalogMega(openItem) && openItem.label === "Espresso Machines" ? (
         <div className="absolute inset-x-0 top-full border-t border-[#FCE4E7] shadow-[0_18px_40px_rgba(215,25,45,0.12)]">
-          <EspressoMachineMenu onNavigate={close} />
+          <EspressoMachineMenu
+            content={navigationContent["espresso-machines"]}
+            onNavigate={close}
+          />
         </div>
       ) : null}
 
       {openItem && isCatalogMega(openItem) && openItem.label === "Grinders" ? (
         <div className="absolute inset-x-0 top-full border-t border-[#FCE4E7] shadow-[0_18px_40px_rgba(215,25,45,0.12)]">
-          <GrinderMenu onNavigate={close} />
+          <GrinderMenu content={navigationContent.grinders} onNavigate={close} />
         </div>
       ) : null}
 
       {openItem && isCatalogMega(openItem) && openItem.label === "Flavours" ? (
         <div className="absolute inset-x-0 top-full border-t border-[#FCE4E7] shadow-[0_18px_40px_rgba(215,25,45,0.12)]">
-          <FlavourMenu onNavigate={close} />
+          <FlavourMenu content={navigationContent.flavours} onNavigate={close} />
         </div>
       ) : null}
 
@@ -370,7 +429,10 @@ export function SiteHeader() {
               Admin Login
             </Link>
           </div>
-          {mobileNav.map((item) => (
+          {mobileNav.map((item) => {
+            const menuKey = menuKeyForLabel(item.label);
+            const popupContent = menuKey ? navigationContent[menuKey] : null;
+            return (
             <div key={item.label} className="py-1.5">
               {hasDropdown(item) ? (
                 <button
@@ -428,8 +490,43 @@ export function SiteHeader() {
                   >
                     View all {navDisplayLabel(item.label)}
                   </Link>
-                  {hasChildren(item)
-                    ? item.children.map((child) => (
+                  {popupContent ? (
+                    <>
+                      {popupContent.categories.map((link, index) => (
+                        <Link
+                          key={`${link.href}-${index}`}
+                          href={link.href}
+                          className="block py-2 text-sm text-neutral-600"
+                          onClick={close}
+                        >
+                          {link.label}
+                        </Link>
+                      ))}
+                      {popupContent.exploreLinks.map((link, index) => (
+                        <Link
+                          key={`${link.href}-${index}`}
+                          href={link.href}
+                          className="block py-2 text-sm text-neutral-600"
+                          onClick={close}
+                        >
+                          {link.label}
+                        </Link>
+                      ))}
+                      {popupContent.featuredItems
+                        .filter((featured) => featured.name)
+                        .map((featured, index) => (
+                          <Link
+                            key={`${featured.href}-${index}`}
+                            href={featured.href}
+                            className="block py-2 text-sm text-neutral-600"
+                            onClick={close}
+                          >
+                            {featured.name}
+                          </Link>
+                        ))}
+                    </>
+                  ) : hasChildren(item) ? (
+                    item.children.map((child) => (
                         <Link
                           key={child.label}
                           href={child.href}
@@ -439,35 +536,12 @@ export function SiteHeader() {
                           {child.label}
                         </Link>
                       ))
-                    : null}
-                  {isCatalogMega(item)
-                    ? item.extras.map((child) => (
-                        <Link
-                          key={child.label}
-                          href={child.href}
-                          className="block py-2 text-sm text-neutral-600"
-                          onClick={close}
-                        >
-                          {child.label}
-                        </Link>
-                      ))
-                    : null}
-                  {isBrandsMega(item)
-                    ? item.brands.map((name) => (
-                        <Link
-                          key={name}
-                          href={brandPageHref(name)}
-                          className="block py-2 text-sm text-neutral-600"
-                          onClick={close}
-                        >
-                          {name}
-                        </Link>
-                      ))
-                    : null}
+                  ) : null}
                 </div>
               ) : null}
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </header>

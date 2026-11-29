@@ -1,4 +1,4 @@
-import { mediaUrl } from "@/lib/supabase/media";
+import Image from "@/components/media-image";
 
 export function AdminThumb({ src, alt }: { src?: string | null; alt: string }) {
   if (!src) {
@@ -10,10 +10,11 @@ export function AdminThumb({ src, alt }: { src?: string | null; alt: string }) {
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={mediaUrl(src)}
+    <Image
+      src={src}
       alt={alt}
+      width={56}
+      height={56}
       className="size-14 shrink-0 rounded-lg border border-[#eadfce] bg-white object-contain p-1"
     />
   );
