@@ -60,7 +60,7 @@ const nav = [
     label: "Navigation",
     icon: Menu,
     children: [
-      { href: "/admin/navigation/brands", label: "Brands Popup" },
+      { href: "/admin/navigation/brands", label: "Brands Logo Carousel" },
       { href: "/admin/navigation/espresso-machines", label: "Espresso Machines Popup" },
       { href: "/admin/navigation/grinders", label: "Grinders Popup" },
       { href: "/admin/navigation/coffee", label: "Coffee Popup" },

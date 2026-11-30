@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 
 import { MediaPicker } from "@/components/admin/media-picker";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 
 const menuTitles: Record<NavigationMenuKey, string> = {
-  brands: "Brands Popup",
+  brands: "Brands Logo Carousel",
   "espresso-machines": "Espresso Machines Popup",
   grinders: "Grinders Popup",
   coffee: "Coffee Popup",
@@ -156,6 +157,7 @@ function updateItem<T extends object>(
 }
 
 export function NavigationMenuManager({ menuKey }: { menuKey: NavigationMenuKey }) {
+  const isBrandPopup = menuKey === "brands";
   const [content, setContent] = useState<NavigationPopupContent>(
     DEFAULT_NAVIGATION_MENU_CONTENT[menuKey]
   );
@@ -317,6 +319,29 @@ export function NavigationMenuManager({ menuKey }: { menuKey: NavigationMenuKey 
         <p className="rounded-xl border border-[#f0dfe2] bg-white p-5 text-sm text-zinc-500">
           Loading popup settings…
         </p>
+      ) : isBrandPopup ? (
+        <section className="space-y-4 rounded-2xl border border-[#f0dfe2] bg-white p-4 sm:p-5">
+          <div>
+            <h2 className="font-serif text-xl text-[#35151c]">Published brand logos</h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              The popup displays every published brand with a logo and advances one
+              brand at a time every 4 seconds. Manage names and logos in Brands.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+            <TextField
+              label="Carousel heading"
+              value={content.featuredHeading}
+              onChange={(value) => updateField("featuredHeading", value)}
+            />
+            <Link
+              href="/admin/brands"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-[#ead4d8] px-4 text-sm font-medium text-[#593b41] hover:bg-[#fff3f4]"
+            >
+              Manage brands and logos
+            </Link>
+          </div>
+        </section>
       ) : (
         <>
           <section className="space-y-4 rounded-2xl border border-[#f0dfe2] bg-white p-4 sm:p-5">

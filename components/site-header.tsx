@@ -500,7 +500,7 @@ export function SiteHeader() {
                   >
                     View all {navDisplayLabel(item.label)}
                   </Link>
-                  {popupContent ? (
+                  {popupContent && menuKey !== "brands" ? (
                     <>
                       {popupContent.categories.map((link, index) => (
                         <Link
