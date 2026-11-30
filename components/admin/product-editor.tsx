@@ -73,6 +73,89 @@ function readSpecificationGroups(value: unknown): SpecificationGroup[] {
   });
 }
 
+function isLikelySpecificationValue(value: string) {
+  return (
+    /\d/.test(value) ||
+    /^(single[- ]phase|pid\b|yes\b|no\b|touchscreen\b|fixed\b|stainless\b|cool-touch\b|automatic\b)/i.test(
+      value
+    )
+  );
+}
+
+function parseSpecificationOcrText(text: string): SpecificationRow[] {
+  const lines = text.split(/\r?\n/).filter((line) => line.trim());
+  const rows: SpecificationRow[] = [];
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const rawLine = lines[index];
+    const line = rawLine.trim();
+    if (/^(technical\s+)?specifications?$/i.test(line)) continue;
+
+    const columns = rawLine
+      .trim()
+      .split(/\s{2,}/)
+      .map((column) => column.trim())
+      .filter(Boolean);
+
+    if (columns.length > 1) {
+      rows.push({ label: columns[0], value: columns.slice(1).join(" ") });
+      continue;
+    }
+
+    const previous = rows[rows.length - 1];
+    if (/^\([^)]*\)$/.test(line) && previous?.label.toLowerCase().includes("dimension")) {
+      previous.label = `${previous.label} ${line}`;
+      continue;
+    }
+    if (/^(or|and|with)\b/i.test(line) && previous) {
+      previous.value = `${previous.value} ${line}`.trim();
+      continue;
+    }
+
+    const nextLine = lines[index + 1]?.trim();
+    if (nextLine && isLikelySpecificationValue(nextLine)) {
+      rows.push({ label: line, value: nextLine });
+      index += 1;
+      continue;
+    }
+
+    const firstDigit = line.search(/\d/);
+    if (firstDigit > 0) {
+      rows.push({
+        label: line.slice(0, firstDigit).trim(),
+        value: line.slice(firstDigit).trim(),
+      });
+    }
+  }
+
+  return rows.filter((row) => row.label && row.value);
+}
+
+async function prepareSpecificationImage(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const maxDimension = Math.max(bitmap.width, bitmap.height);
+    const scale = Math.min(3, 2400 / maxDimension);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Unable to prepare this image for text recognition.");
+
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.filter = "grayscale(1) contrast(1.15)";
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const image = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/png")
+    );
+    if (!image) throw new Error("Unable to prepare this image for text recognition.");
+    return image;
+  } finally {
+    bitmap.close();
+  }
+}
+
 const emptyVariant = (): Variant => ({
   name: "",
   sku: "",
@@ -121,6 +204,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
   });
   const [variants, setVariants] = useState<Variant[]>([]);
   const [specificationGroups, setSpecificationGroups] = useState<SpecificationGroup[]>([]);
+  const [processingSpecificationImages, setProcessingSpecificationImages] = useState(false);
+  const [specificationOcrProgress, setSpecificationOcrProgress] = useState(0);
+  const [specificationOcrStatus, setSpecificationOcrStatus] = useState("");
+  const [specificationOcrError, setSpecificationOcrError] = useState("");
   const [availableColours, setAvailableColours] = useState<AvailableColour[]>([]);
   const [images, setImages] = useState<ExtraImage[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -368,9 +455,125 @@ export function ProductEditor({ productId }: { productId?: string }) {
     setUploadingCatalogs(false);
   }
 
+  async function importSpecificationImages(fileList: FileList | null) {
+    if (!fileList?.length || processingSpecificationImages) return;
+
+    const files = Array.from(fileList);
+    const validFiles = files.filter(
+      (file) => file.type.startsWith("image/") && file.size <= 25 * 1024 * 1024
+    );
+    const rejectedFiles = files.filter((file) => !validFiles.includes(file));
+    const failures = rejectedFiles.map((file) =>
+      file.type.startsWith("image/")
+        ? `${file.name} is larger than 25 MB.`
+        : `${file.name} is not an image file.`
+    );
+
+    if (!validFiles.length) {
+      setSpecificationOcrError(
+        failures.join(" ") || "Choose an image containing a specification table."
+      );
+      return;
+    }
+
+    setProcessingSpecificationImages(true);
+    setSpecificationOcrProgress(0);
+    setSpecificationOcrStatus("Preparing text recognition…");
+    setSpecificationOcrError("");
+
+    let terminateOcrWorker: (() => Promise<unknown>) | null = null;
+    const importedGroups: SpecificationGroup[] = [];
+    try {
+      const { createWorker, PSM } = await import("tesseract.js");
+      const worker = await createWorker("eng", 1, {
+        logger: ({ status, progress }) => {
+          setSpecificationOcrStatus(status);
+          setSpecificationOcrProgress(Math.round(progress * 100));
+        },
+      });
+      terminateOcrWorker = () => worker.terminate();
+      await worker.setParameters({
+        tessedit_pageseg_mode: PSM.SINGLE_COLUMN,
+        preserve_interword_spaces: "1",
+        user_defined_dpi: "300",
+      });
+
+      for (const [index, file] of validFiles.entries()) {
+        setSpecificationOcrStatus(`Reading ${file.name} (${index + 1}/${validFiles.length})…`);
+        setSpecificationOcrProgress(0);
+        try {
+          const image = await prepareSpecificationImage(file);
+          const { data } = await worker.recognize(image);
+          const rows = parseSpecificationOcrText(data.text);
+          if (!rows.length) {
+            failures.push(
+              `${file.name}: no specification rows were recognized. Try a sharper, well-lit image.`
+            );
+            continue;
+          }
+
+          const heading = data.text
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .find((line) => /^specifications?$/i.test(line));
+          importedGroups.push({
+            title: heading || "Specifications",
+            rows,
+          });
+        } catch (imageError) {
+          failures.push(
+            `${file.name}: ${
+              imageError instanceof Error
+                ? imageError.message
+                : "Text recognition failed."
+            }`
+          );
+        }
+      }
+
+      if (importedGroups.length) {
+        setSpecificationGroups((groups) => [...groups, ...importedGroups]);
+      }
+      if (failures.length) setSpecificationOcrError(failures.join(" "));
+    } catch (ocrError) {
+      setSpecificationOcrError(
+        ocrError instanceof Error
+          ? ocrError.message
+          : "Unable to recognize text in the selected image."
+      );
+    } finally {
+      if (terminateOcrWorker) {
+        try {
+          await terminateOcrWorker();
+        } catch (terminationError) {
+          setSpecificationOcrError((current) =>
+            [
+              current,
+              terminationError instanceof Error
+                ? terminationError.message
+                : "Text recognition did not shut down cleanly.",
+            ]
+              .filter(Boolean)
+              .join(" ")
+          );
+        }
+      }
+      setProcessingSpecificationImages(false);
+      setSpecificationOcrStatus("");
+      setSpecificationOcrProgress(0);
+    }
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (saving || uploading || uploadingCatalogs || loadingProduct || !productReady) return;
+    if (
+      saving ||
+      uploading ||
+      uploadingCatalogs ||
+      processingSpecificationImages ||
+      loadingProduct ||
+      !productReady
+    ) return;
     setSaving(true);
     setError("");
     try {
@@ -521,7 +724,14 @@ export function ProductEditor({ productId }: { productId?: string }) {
           </Button>
           <Button
             type="submit"
-            disabled={saving || uploading || uploadingCatalogs || loadingProduct || !productReady}
+            disabled={
+              saving ||
+              uploading ||
+              uploadingCatalogs ||
+              processingSpecificationImages ||
+              loadingProduct ||
+              !productReady
+            }
           >
             {loadingProduct ? "Loading…" : saving ? "Saving…" : "Save product"}
           </Button>
@@ -783,19 +993,62 @@ export function ProductEditor({ productId }: { productId?: string }) {
           <div>
             <h2 className="font-serif text-xl">Technical Specifications</h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Organize product specifications into titled groups.
+              Organize specifications into groups, or import rows from a table image.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() =>
-              setSpecificationGroups((groups) => [...groups, { title: "", rows: [{ label: "", value: "" }] }])
-            }
-          >
-            Add group
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <label
+              className={`inline-flex h-9 cursor-pointer items-center rounded-md bg-[#d0122d] px-3 text-sm font-medium text-white transition hover:bg-[#a91229] ${
+                processingSpecificationImages ? "pointer-events-none opacity-60" : ""
+              }`}
+            >
+              {processingSpecificationImages ? "Reading image…" : "Upload specification images"}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                aria-label="Upload specification table images"
+                className="sr-only"
+                disabled={processingSpecificationImages}
+                onChange={(event) => {
+                  void importSpecificationImages(event.currentTarget.files);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={processingSpecificationImages}
+              onClick={() =>
+                setSpecificationGroups((groups) => [...groups, { title: "", rows: [{ label: "", value: "" }] }])
+              }
+            >
+              Add group
+            </Button>
+          </div>
         </div>
+        <p className="text-xs text-zinc-500">
+          Select JPG, PNG, or WebP images up to 25 MB. Text is recognized in your
+          browser and the image is not added to the product gallery. Review the
+          extracted rows before saving.
+        </p>
+        {processingSpecificationImages ? (
+          <div role="status" aria-live="polite" className="space-y-2 rounded-lg bg-[#faf6ef] p-3 text-sm text-[#5d5148]">
+            <p>{specificationOcrStatus || "Reading specification image…"}</p>
+            <progress
+              aria-label="Specification image recognition progress"
+              value={specificationOcrProgress}
+              max={100}
+              className="h-2 w-full accent-[#d0122d]"
+            />
+          </div>
+        ) : null}
+        {specificationOcrError ? (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {specificationOcrError}
+          </p>
+        ) : null}
         {specificationGroups.map((group, groupIndex) => (
           <div key={groupIndex} className="space-y-3 rounded-lg border border-[#eadfce] p-3">
             <div className="flex items-center gap-2">

@@ -26,6 +26,7 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -369,6 +370,14 @@ export function MediaLibraryDashboard({
           <span className="size-2 rounded-full bg-[#d0122d]" />
           {items.length.toLocaleString("en-PH")} images in library
         </div>
+        {initialFolder ? (
+          <Link
+            href={`/admin/page-editor/${initialFolder}`}
+            className="inline-flex h-10 items-center rounded-md bg-[#d0122d] px-4 text-sm font-semibold text-white transition hover:bg-[#a91229]"
+          >
+            Create Editor
+          </Link>
+        ) : null}
       </header>
 
       {mediaError || storageError || error ? (

@@ -10,6 +10,7 @@ import { HomepageProductManager } from "@/components/admin/homepage-product-mana
 import { HomepageSliderManager } from "@/components/admin/homepage-slider-manager";
 import { MediaLibraryPage } from "@/components/admin/media-library-page";
 import { NavigationMenuManager } from "@/components/admin/navigation-menu-manager";
+import { PageContentEditor } from "@/components/admin/page-content-editor";
 import { TrainingImageUploader } from "@/components/admin/training-image-uploader";
 import { contentPages } from "@/lib/admin/content-pages";
 import { adminPageImageFolders } from "@/lib/admin/page-image-folders";
@@ -44,6 +45,13 @@ export default async function AdminContentPage({
         initialFolder={page.folder}
       />
     );
+  }
+
+  if (path[0] === "page-editor") {
+    if (path.length !== 2) notFound();
+    const page = adminPageImageFolders.find((item) => item.slug === path[1]);
+    if (!page) notFound();
+    return <PageContentEditor pageSlug={page.slug} pageLabel={page.label} />;
   }
 
   if (route === "homepage/categories") {
