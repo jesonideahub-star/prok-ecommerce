@@ -267,7 +267,8 @@ export function RoseHome() {
         );
 
         if (!image) {
-          throw new Error('The "website10.png" image was not found in the Barista_Training bucket.');
+          if (active) setTrainingCardImage(fallbackTrainingPromo.src);
+          return;
         }
 
         if (!active) return;
@@ -284,6 +285,7 @@ export function RoseHome() {
           'Unable to load "website10.png" from the Barista_Training bucket.',
           error
         );
+        if (active) setTrainingCardImage(fallbackTrainingPromo.src);
       }
     }
 

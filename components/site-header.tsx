@@ -315,10 +315,9 @@ export function SiteHeader() {
 
       <div className="mx-auto flex items-center justify-between gap-4 px-4 py-3 sm:px-6 xl:hidden">
         <SiteLogo
-          imageSrc="/images/logo-prokrate.png"
-          imageWidth={457}
-          imageHeight={124}
-          tagline="GOOD COFFEE. GREATER POSSIBILITIES."
+          imageSrc="/images/pitcorp-header-logo.png"
+          imageWidth={3508}
+          imageHeight={1374}
           className="min-w-0 shrink-0 [&_img]:h-12 sm:[&_img]:h-14"
         />
         <button
@@ -335,10 +334,9 @@ export function SiteHeader() {
 
       <div className="mx-auto hidden h-[112px] max-w-[1900px] items-center justify-between gap-8 px-8 xl:flex">
         <SiteLogo
-          imageSrc="/images/logo-prokrate.png"
-          imageWidth={457}
-          imageHeight={124}
-          tagline="GOOD COFFEE. GREATER POSSIBILITIES."
+          imageSrc="/images/pitcorp-header-logo.png"
+          imageWidth={3508}
+          imageHeight={1374}
           className="w-[350px] shrink-0 [&_img]:h-[78px]"
         />
         <SearchForm large className="flex-1 max-w-[1000px]" />
