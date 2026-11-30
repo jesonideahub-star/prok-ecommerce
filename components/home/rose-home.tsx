@@ -27,6 +27,10 @@ import {
   type HomepageSection,
   type NewsCard,
 } from "@/lib/cms/public";
+import {
+  parseSliderCanvasElements,
+  type SliderCanvasElement,
+} from "@/lib/cms/homepage-slider";
 import { NewArrival } from "@/components/new-arrival";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -47,6 +51,12 @@ type HomeSlide = {
   fit?: string;
   buttonLabel?: string;
   buttonHref?: string;
+  backgroundColor?: string;
+  textColor?: string;
+  overlayColor?: string;
+  overlayOpacity?: number;
+  buttonColor?: string;
+  canvasElements?: SliderCanvasElement[];
 };
 
 const coffeeCollectionCopy = {
@@ -113,6 +123,19 @@ function formatPeso(value: number) {
   return `₱${Math.round(value).toLocaleString("en-PH")}`;
 }
 
+function validHexColor(value: unknown, fallback: string) {
+  return typeof value === "string" && /^#[\da-f]{6}$/i.test(value)
+    ? value
+    : fallback;
+}
+
+function opacityOrFallback(value: unknown, fallback: number) {
+  const opacity = Number(value);
+  return Number.isFinite(opacity)
+    ? Math.min(100, Math.max(0, opacity))
+    : fallback;
+}
+
 type TrainingPromo = {
   title: string;
   description: string;
@@ -148,6 +171,14 @@ export function RoseHome() {
   const [trainingPromo, setTrainingPromo] = useState(fallbackTrainingPromo);
   const [homepageNews, setHomepageNews] = useState<NewsCard[]>([]);
   const slide = slides[index] ?? slides[0];
+  const slideHasCopy = Boolean(
+    slide?.canvasElements === undefined &&
+      (slide?.eyebrow ||
+        slide?.text ||
+        slide?.title ||
+        slide?.subtitle ||
+        slide?.buttonLabel)
+  );
 
   useEffect(() => {
     let active = true;
@@ -298,9 +329,12 @@ export function RoseHome() {
 
   useEffect(() => {
     let active = true;
+    let hasLoadedHomeScreens = false;
+    let latestHomeScreensRequest = 0;
+    const supabase = createClient();
 
     async function loadHomeScreens() {
-      const supabase = createClient();
+      const requestId = ++latestHomeScreensRequest;
       const { data: screenRows, error: screensError } = await supabase
         .from("home_screens")
         .select("*")
@@ -311,25 +345,36 @@ export function RoseHome() {
         return;
       }
 
-      if (!active || !screenRows) return;
+      if (!active || !screenRows || requestId !== latestHomeScreensRequest) return;
 
       const configuredSlides = screenRows.filter(
-        (row) => row.enabled !== false && row.image_src
+        (row) =>
+          row.enabled !== false &&
+          (row.image_src || parseSliderCanvasElements(row.canvas_elements).length > 0)
       );
       if (screenRows.length > 0 && configuredSlides.length === 0) {
+        hasLoadedHomeScreens = true;
         setSlides([]);
         setIndex(0);
         return;
       }
-      if (configuredSlides.length === 0) return;
+      if (configuredSlides.length === 0) {
+        if (hasLoadedHomeScreens) {
+          setSlides([]);
+          setIndex(0);
+        }
+        hasLoadedHomeScreens = true;
+        return;
+      }
 
+      hasLoadedHomeScreens = true;
       setSlides(
         configuredSlides.map((row, slideIndex) => {
           const isCoffeeCollection =
             slideIndex === 0 && row.title === "Premium Coffee Collection";
 
           return {
-            src: row.image_src,
+            src: row.image_src || "",
             alt: row.alt || row.title || "Homepage banner image",
             eyebrow:
               row.eyebrow ||
@@ -338,6 +383,12 @@ export function RoseHome() {
             title: row.title || undefined,
             subtitle: row.subtitle || undefined,
             fit: row.fit || undefined,
+            backgroundColor: validHexColor(row.background_color, "#D7192D"),
+            textColor: validHexColor(row.text_color, "#FFFFFF"),
+            overlayColor: validHexColor(row.overlay_color, "#000000"),
+            overlayOpacity: opacityOrFallback(row.overlay_opacity, 30),
+            buttonColor: validHexColor(row.button_color, "#A20D21"),
+            canvasElements: parseSliderCanvasElements(row.canvas_elements),
             buttonLabel:
               (isCoffeeCollection && row.button_label === "Shop Now"
                 ? coffeeCollectionCopy.buttonLabel
@@ -363,8 +414,29 @@ export function RoseHome() {
     }
 
     void loadHomeScreens();
+    const channel = supabase
+      .channel("homepage-sliders-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "home_screens" },
+        () => void loadHomeScreens()
+      )
+      .subscribe((status, error) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Live homepage slider updates are unavailable.", error);
+        }
+      });
+    const refreshVisiblePage = () => {
+      if (document.visibilityState === "visible") void loadHomeScreens();
+    };
+    window.addEventListener("focus", refreshVisiblePage);
+    document.addEventListener("visibilitychange", refreshVisiblePage);
+
     return () => {
       active = false;
+      window.removeEventListener("focus", refreshVisiblePage);
+      document.removeEventListener("visibilitychange", refreshVisiblePage);
+      void supabase.removeChannel(channel);
     };
   }, []);
 
@@ -594,29 +666,153 @@ export function RoseHome() {
     <div className="overflow-hidden bg-[#FFF3F4] text-[#2b2118]">
       {sectionEnabled("hero") && slide ? (
       <section className="mx-auto max-w-[1920px] px-4 pt-4 sm:px-6 lg:px-8">
-        <div className="relative h-[250px] overflow-hidden rounded-[10px] bg-[#D7192D] text-white sm:h-[340px] lg:h-[520px]">
-          <Image
-            src={slide.src}
-            alt={slide.alt}
-            fill
-            priority
-            unoptimized
-            className={slide.fit === "contain" ? "object-contain" : "object-cover object-center"}
-            sizes="100vw"
-          />
+        <div
+          className="relative min-h-[220px] max-h-[520px] overflow-hidden rounded-[10px] text-white"
+          style={{
+            aspectRatio: "3 / 1",
+            containerType: "inline-size",
+            backgroundColor: slide.backgroundColor || "#D7192D",
+          }}
+        >
+          {slide.src ? (
+            <Image
+              src={slide.src}
+              alt={slide.alt}
+              fill
+              priority
+              unoptimized
+              className={slide.fit === "contain" ? "object-contain" : "object-cover object-center"}
+              sizes="100vw"
+            />
+          ) : null}
+          {slide.src && slide.overlayOpacity && slide.overlayOpacity > 0 ? (
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundColor: slide.overlayColor || "#000000",
+                opacity: slide.overlayOpacity / 100,
+              }}
+            />
+          ) : null}
+          {slide.canvasElements?.length ? (
+            slide.canvasElements.map((element, layerIndex) => {
+              const layerStyle = {
+                position: "absolute" as const,
+                left: `${element.x}%`,
+                top: `${element.y}%`,
+                width: `${element.width}%`,
+                zIndex: layerIndex + 10,
+                ...(element.type === "text"
+                  ? { fontSize: `${(element.fontSize / 1024) * 100}cqw` }
+                  : { height: `${element.height}%` }),
+              };
+
+              if (element.type === "image") {
+                return element.src ? (
+                  <div key={element.id} style={layerStyle}>
+                    <Image
+                      src={element.src}
+                      alt={element.alt}
+                      fill
+                      unoptimized
+                      className={
+                        element.fit === "contain" ? "object-contain" : "object-cover"
+                      }
+                      sizes="20vw"
+                    />
+                  </div>
+                ) : null;
+              }
+
+              if (element.type === "button") {
+                return (
+                  <Link
+                    key={element.id}
+                    href={element.href || "/"}
+                    className="flex items-center justify-center overflow-hidden rounded-full px-2 text-center font-semibold shadow-md transition hover:brightness-90"
+                    style={{
+                      ...layerStyle,
+                      color: element.textColor,
+                      backgroundColor: element.backgroundColor,
+                      fontSize: `${(element.fontSize / 1024) * 100}cqw`,
+                    }}
+                  >
+                    {element.content}
+                  </Link>
+                );
+              }
+
+              return (
+                <div
+                  key={element.id}
+                  className="whitespace-pre-wrap break-words leading-tight"
+                  style={{
+                    ...layerStyle,
+                    color: element.color,
+                    fontFamily:
+                      element.fontFamily === "serif" ? "Georgia, serif" : undefined,
+                    fontWeight: element.fontWeight,
+                    textAlign: element.align,
+                  }}
+                >
+                  {element.content}
+                </div>
+              );
+            })
+          ) : null}
+          {slideHasCopy ? (
+            <>
+              <div
+                className="absolute inset-0 z-10 flex items-center px-10 py-8 sm:px-16"
+                style={{ color: slide.textColor || "#FFFFFF" }}
+              >
+                <div className="max-w-[620px]">
+                  {slide.eyebrow ? (
+                    <p className="text-xs font-semibold tracking-[0.18em] uppercase sm:text-sm">
+                      {slide.eyebrow}
+                    </p>
+                  ) : null}
+                  {slide.title ? (
+                    <h1 className="mt-2 font-serif text-2xl leading-tight font-bold drop-shadow sm:text-4xl lg:text-5xl">
+                      {slide.title}
+                    </h1>
+                  ) : null}
+                  {slide.text ? (
+                    <p className="mt-2 text-sm leading-relaxed drop-shadow sm:text-base">
+                      {slide.text}
+                    </p>
+                  ) : null}
+                  {slide.subtitle ? (
+                    <p className="mt-2 max-w-[48ch] text-xs leading-relaxed opacity-95 drop-shadow sm:text-sm">
+                      {slide.subtitle}
+                    </p>
+                  ) : null}
+                  {slide.buttonLabel ? (
+                    <Link
+                      href={slide.buttonHref || "/espresso-machines"}
+                      className="mt-4 inline-flex items-center rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:brightness-90"
+                      style={{ backgroundColor: slide.buttonColor || "#A20D21" }}
+                    >
+                      {slide.buttonLabel}
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            </>
+          ) : null}
           {slides.length > 1 ? (
             <>
-          <button type="button" aria-label="Previous slide" onClick={() => go(index - 1)} className="absolute top-1/2 left-3 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-black/15 text-white backdrop-blur-sm">
-            <ChevronLeft className="size-5" />
-          </button>
-          <button type="button" aria-label="Next slide" onClick={() => go(index + 1)} className="absolute top-1/2 right-3 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-black/15 text-white backdrop-blur-sm">
-            <ChevronRight className="size-5" />
-          </button>
-          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
-            {slides.map((item, dot) => (
-              <button key={`${item.src}-${dot}`} type="button" aria-label={`Show slide ${dot + 1}`} onClick={() => setIndex(dot)} className={cn("h-2 rounded-full transition-all", dot === index ? "w-6 bg-white" : "w-2 bg-white/60")} />
-            ))}
-          </div>
+              <button type="button" aria-label="Previous slide" onClick={() => go(index - 1)} className="absolute top-1/2 left-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-black/15 text-white backdrop-blur-sm">
+                <ChevronLeft className="size-5" />
+              </button>
+              <button type="button" aria-label="Next slide" onClick={() => go(index + 1)} className="absolute top-1/2 right-3 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-black/15 text-white backdrop-blur-sm">
+                <ChevronRight className="size-5" />
+              </button>
+              <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                {slides.map((item, dot) => (
+                  <button key={`${item.src}-${dot}`} type="button" aria-label={`Show slide ${dot + 1}`} onClick={() => setIndex(dot)} className={cn("h-2 rounded-full transition-all", dot === index ? "w-6 bg-white" : "w-2 bg-white/60")} />
+                ))}
+              </div>
             </>
           ) : null}
         </div>

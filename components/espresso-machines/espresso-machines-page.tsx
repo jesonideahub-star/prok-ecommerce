@@ -16,7 +16,6 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import {
   brandSlug,
-  espressoMachines,
   espressoShopUses,
   espressoUseLabels,
 } from "@/lib/site";
@@ -30,13 +29,13 @@ type MachineProduct = {
   brand: string;
   src: string;
   path: string;
+  slug?: string;
   contentTag?: string;
   groups?: number;
   uses?: readonly string[];
 };
 
 const imageExtensions = /\.(avif|gif|jpe?g|png|webp)$/i;
-const espressoMachineBucket = "Espresso_Machines";
 const cafeBucket = "Cafe";
 const restaurantBucket = "Restaurant";
 const hotelBucket = "Hotel";
@@ -44,12 +43,28 @@ const homeBucket = "Home";
 const officeBucket = "Office";
 const nonEspressoMachineKeywords =
   /\b(grinder|grinding|mill|tamper|accessor(?:y|ies)|clean(?:er|ing)?|brush|knockbox|on[\s_-]*demand|atom|mignon|firenze|helios?|libra|disko)\b/i;
-const useEspressoMachineBrands = new Set([
+const espressoMachineBrandNames = [
   "Casadio",
   "Didiesse",
+  "Doge",
   "La Nuova Era",
   "Slayer",
-]);
+] as const;
+const useEspressoMachineBrands = new Set<string>(espressoMachineBrandNames);
+const espressoMachineBrandAliases: Record<string, string> = {
+  dediese: "Didiesse",
+  didiese: "Didiesse",
+};
+
+function canonicalMachineBrandName(name: string) {
+  const normalizedName = name.trim().replace(/\s+/g, " ").toLowerCase();
+  return (
+    espressoMachineBrandAliases[normalizedName] ??
+    espressoMachineBrandNames.find(
+      (brand) => brand.toLowerCase() === normalizedName
+    ) ?? name
+  );
+}
 
 function isEspressoMachineProduct(name: string, brand: string) {
   return (
@@ -71,13 +86,6 @@ function normalizeFilename(filename: string) {
 function normalizeContentTag(tag?: string) {
   return tag?.trim().replace(/^W\//i, "").replace(/^["']|["']$/g, "") || undefined;
 }
-
-const knownMachineDetails = new Map(
-  espressoMachines.map((item) => [
-    normalizeFilename(item.src.split("/").at(-1) ?? ""),
-    item,
-  ])
-);
 
 function brandDisplayName(folder: string) {
   if (folder.trim().toLowerCase() === "la nuova") return "La Nuova Era";
@@ -174,112 +182,42 @@ function groupMachineViews(products: MachineProduct[]) {
 
 async function loadMachineProducts(): Promise<MachineProduct[]> {
   const supabase = createClient();
-  const bucket = supabase.storage.from(espressoMachineBucket);
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, name, slug, image_src, groups, uses, brands(name)")
+    .eq("category", "espresso_machine")
+    .eq("status", "published")
+    .order("name", { ascending: true });
 
-  async function listDirectory(path: string) {
-    const entries = [];
-    const limit = 1000;
+  if (error) throw error;
 
-    for (let offset = 0; ; offset += limit) {
-      const { data, error } = await bucket.list(path, {
-        limit,
-        offset,
-        sortBy: { column: "name", order: "asc" },
-      });
+  return ((data ?? []) as {
+    id: string;
+    name: string;
+    slug: string;
+    image_src: string | null;
+    groups: number | null;
+    uses: string[] | null;
+    brands: { name: string } | { name: string }[] | null;
+  }[]).map((product) => {
+    const relatedBrand = Array.isArray(product.brands)
+      ? product.brands[0]?.name
+      : product.brands?.name;
 
-      if (error) throw error;
-      entries.push(...(data ?? []));
-      if (!data || data.length < limit) break;
-    }
-
-    return entries;
-  }
-
-  async function walk(
-    path: string,
-    parentBrand?: string,
-    parentGroup?: number
-  ): Promise<MachineProduct[]> {
-    const entries = await listDirectory(path);
-    const files: MachineProduct[] = [];
-
-    for (const entry of entries) {
-      const entryPath = path ? `${path}/${entry.name}` : entry.name;
-      if (entry.id === null) {
-        const folderGroup = groupCountFromPath(entryPath);
-        const isGroupFolder = groupCountFromPath(entry.name) !== undefined;
-        const nestedBrand =
-          parentBrand ?? (parentGroup || isGroupFolder ? undefined : brandDisplayName(entry.name));
-        files.push(...(await walk(entryPath, nestedBrand, folderGroup ?? parentGroup)));
-        continue;
-      }
-
-      if (!imageExtensions.test(entry.name)) continue;
-
-      const knownDetails = knownMachineDetails.get(normalizeFilename(entry.name));
-      const nameGroup = `${entryPath} ${entry.name}`.match(
-        /(?:^|[\s/_-])([123])\s*(?:groups?|gr)\b/i
-      )?.[1];
-      const brand = parentBrand ?? inferMachineBrand(entryPath) ?? "Other";
-      const name = productDisplayName(entry.name);
-      if (!isEspressoMachineProduct(name, brand)) continue;
-
-      files.push({
-        name,
-        brand,
-        path: entryPath,
-        src: bucket.getPublicUrl(entryPath).data.publicUrl,
-        contentTag: normalizeContentTag(entry.metadata?.eTag),
-        groups: groupCountFromPath(entryPath) ?? parentGroup ?? knownDetails?.groups ??
-          (nameGroup ? Number(nameGroup) : undefined),
-        uses: knownDetails?.uses,
-      });
-    }
-
-    return files;
-  }
-
-  const products = await walk("");
-  const uniqueProducts = new Map<string, MachineProduct>();
-  const seenImageContent = new Map<string, (number | undefined)[]>();
-  for (const product of products) {
-    const brandKey = normalizeFilename(product.brand);
-    const nameKey = normalizeFilename(product.name);
-    const productKey = `${brandKey}:${nameKey}`;
-    const existing = uniqueProducts.get(productKey);
-    const hasDistinctGroupVariant =
-      existing?.groups !== undefined &&
-      product.groups !== undefined &&
-      existing.groups !== product.groups;
-    const key = hasDistinctGroupVariant
-      ? `${productKey}:group-${product.groups}`
-      : productKey;
-    const contentKey = product.contentTag;
-    const priorGroups = contentKey ? seenImageContent.get(contentKey) ?? [] : [];
-    const duplicateContent =
-      contentKey &&
-      priorGroups.some(
-        (priorGroup) =>
-          priorGroup === undefined ||
-          product.groups === undefined ||
-          priorGroup === product.groups
-      );
-
-    // Keep distinct group-count variants even when Storage reports identical image content.
-    if (duplicateContent && !uniqueProducts.has(key)) continue;
-
-    const current = uniqueProducts.get(key);
-    if (!current || (!current.groups && product.groups)) {
-      uniqueProducts.set(key, product);
-    }
-    if (contentKey && !priorGroups.includes(product.groups)) {
-      seenImageContent.set(contentKey, [...priorGroups, product.groups]);
-    }
-  }
-
-  return groupMachineViews([...uniqueProducts.values()]).sort(
-    (a, b) => a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name)
-  );
+    return {
+      name: product.name,
+      brand: canonicalMachineBrandName(
+        relatedBrand ||
+        inferMachineBrand(`${product.name} ${product.slug}`) ||
+        "Other"
+      ),
+      src: product.image_src || "",
+      path: product.id,
+      slug: product.slug,
+      groups: product.groups ?? undefined,
+      uses: product.uses ?? undefined,
+    };
+  });
 }
 
 async function loadUseProducts(bucketName: string): Promise<MachineProduct[]> {
@@ -374,6 +312,8 @@ function machineProductHref(
     return "/products/nettuno-a1";
   }
 
+  if (item.slug) return `/products/${encodeURIComponent(item.slug)}`;
+
   return catalogHref({ ...filters, brand: brandSlug(item.brand) });
 }
 
@@ -410,11 +350,21 @@ export function EspressoMachinesPage({
           : undefined;
   const productsForFilters = useBucket ? useProducts : machineProducts;
   const brandFilters = useMemo(
-    () =>
-      [...new Set(productsForFilters.map((item) => item.brand))]
+    () => {
+      const brandNames = new Set(
+        productsForFilters
+          .map((item) => canonicalMachineBrandName(item.brand))
+          .filter((name) => name !== "Other")
+      );
+      if (!useBucket) {
+        espressoMachineBrandNames.forEach((name) => brandNames.add(name));
+      }
+
+      return [...brandNames]
         .sort((a, b) => a.localeCompare(b))
-        .map((label) => ({ label, slug: brandSlug(label) })),
-    [productsForFilters]
+        .map((label) => ({ label, slug: brandSlug(label) }));
+    },
+    [productsForFilters, useBucket]
   );
   const activeBrand = brandFilters.find((item) => item.slug === brand)?.slug;
   const useLabel = use ? espressoUseLabels[use] : undefined;
@@ -429,10 +379,10 @@ export function EspressoMachinesPage({
         const products = await loadMachineProducts();
         if (active) setMachineProducts(products);
       } catch (error) {
-        console.error(`Unable to load espresso machines from the ${espressoMachineBucket} bucket.`, error);
+        console.error("Unable to load espresso machine products from the catalog.", error);
         if (active) {
           setLoadError(
-            "Espresso machines could not be loaded from the product library. Please try again later."
+            "Espresso machines could not be loaded from the product catalog. Please try again later."
           );
         }
       } finally {
@@ -733,13 +683,19 @@ export function EspressoMachinesPage({
                         view === "grid" ? "h-[110px] sm:h-[145px] lg:h-[170px]" : "h-[84px] w-[100px] shrink-0 rounded-lg"
                       )}
                     >
-                      <Image
-                        src={item.src}
-                        alt={item.name}
-                        fill
-                        className="object-contain p-2 transition-transform duration-300 group-hover:scale-105"
-                        sizes="(min-width: 1024px) 20vw, (min-width: 640px) 28vw, 45vw"
-                      />
+                      {item.src ? (
+                        <Image
+                          src={item.src}
+                          alt={item.name}
+                          fill
+                          className="object-contain p-2 transition-transform duration-300 group-hover:scale-105"
+                          sizes="(min-width: 1024px) 20vw, (min-width: 640px) 28vw, 45vw"
+                        />
+                      ) : (
+                        <span className="flex h-full items-center justify-center p-2 text-center text-xs text-[#8c7777]">
+                          Image coming soon
+                        </span>
+                      )}
                     </Link>
                     <div className={cn("p-2 text-center", view === "list" && "flex min-w-0 flex-1 items-center justify-between gap-2 text-left")}>
                       <div className="min-w-0">

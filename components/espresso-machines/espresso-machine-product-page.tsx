@@ -27,6 +27,8 @@ type ProductRow = {
   category: string;
   image_src: string | null;
   description: string | null;
+  technical_specifications: unknown;
+  brands: { name: string } | { name: string }[] | null;
 };
 
 type ProductDetailRow = {
@@ -67,10 +69,51 @@ type EspressoMachineData = {
   variants: { name: string; catalogs: VariantCatalogDownload[] }[];
 };
 
+type TechnicalSpecificationGroup = {
+  title: string;
+  rows: { label: string; value: string }[];
+};
+
+const brandLogos: Record<string, { src: string; width: number; height: number }> = {
+  casadio: {
+    src: "/images/brand-casadio-official.png",
+    width: 1405,
+    height: 688,
+  },
+  didiesse: {
+    src: "/images/brand-didiesse-official.png",
+    width: 602,
+    height: 212,
+  },
+  "la nuova era": {
+    src: "/images/brand-lanuovaera-official.png",
+    width: 2558,
+    height: 768,
+  },
+  slayer: {
+    src: "/images/brand-slayer-official.png",
+    width: 2000,
+    height: 450,
+  },
+};
+
 function publicUrl(value: string | null | undefined) {
   const url = value?.trim();
   if (!url) return null;
   return url.startsWith("//") ? `https:${url}` : url;
+}
+
+function getBrandName(product: ProductRow) {
+  const brands = Array.isArray(product.brands) ? product.brands : [product.brands];
+  const brandName = brands.find((brand) => brand?.name?.trim())?.name.trim();
+
+  if (brandName) {
+    const normalized = brandName.toLowerCase().replace(/\s+/g, " ");
+    if (normalized === "la nuova") return "La Nuova Era";
+    return brandName;
+  }
+
+  return product.slug === "altea-root" ? "La Nuova Era" : null;
 }
 
 function splitImageUrls(value: string | null | undefined) {
@@ -83,6 +126,33 @@ function splitImageUrls(value: string | null | undefined) {
 function displayValue(value: string | null | undefined) {
   const trimmed = value?.trim();
   return trimmed && trimmed !== "0" ? trimmed : null;
+}
+
+function readTechnicalSpecifications(value: unknown): TechnicalSpecificationGroup[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((group) => {
+    if (!group || typeof group !== "object" || Array.isArray(group)) return [];
+    const record = group as Record<string, unknown>;
+    if (typeof record.title !== "string" || !Array.isArray(record.rows)) return [];
+
+    const rows = record.rows.flatMap((row) => {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return [];
+      const specification = row as Record<string, unknown>;
+      if (
+        typeof specification.label !== "string" ||
+        typeof specification.value !== "string"
+      ) {
+        return [];
+      }
+
+      const label = specification.label.trim();
+      const rowValue = specification.value.trim();
+      return label && rowValue ? [{ label, value: rowValue }] : [];
+    });
+
+    return rows.length ? [{ title: record.title.trim(), rows }] : [];
+  });
 }
 
 export function EspressoMachineProductPage({ slug }: { slug: string }) {
@@ -105,7 +175,7 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
         const supabase = createClient();
         const { data: product, error: productError } = await supabase
           .from("products")
-          .select("id, name, slug, category, image_src, description")
+          .select("id, name, slug, category, image_src, description, technical_specifications, brands(name)")
           .eq("slug", slug)
           .eq("category", "espresso_machine")
           .maybeSingle();
@@ -212,6 +282,11 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
 
   const { product, detail } = data;
   const productName = detail?.name?.trim() || product.name;
+  const brandName = getBrandName(product);
+  const brandLogo = brandName ? brandLogos[brandName.toLowerCase()] : undefined;
+  const technicalSpecifications = readTechnicalSpecifications(
+    product.technical_specifications
+  );
   const imageUrls = [
     ...splitImageUrls(detail?.image_src),
     ...[...data.images]
@@ -365,17 +440,19 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
                   {productName.toUpperCase()}
                 </h1>
                 <p className="text-[11px] font-semibold tracking-wide text-[#6c6971] uppercase">
-                  CASADIO · SINGLE GROUP ESPRESSO MACHINE
+                  {brandName ? `${brandName} · ` : ""}SINGLE GROUP ESPRESSO MACHINE
                 </p>
               </div>
-              <Image
-                src="/images/brand-casadio.png"
-                alt="Casadio"
-                width={120}
-                height={54}
-                className="h-9 w-[86px] shrink-0 object-contain sm:h-10 sm:w-[100px]"
-                sizes="100px"
-              />
+              {brandLogo ? (
+                <Image
+                  src={brandLogo.src}
+                  alt={brandName ?? ""}
+                  width={brandLogo.width}
+                  height={brandLogo.height}
+                  className="h-9 w-[86px] shrink-0 object-contain sm:h-10 sm:w-[112px]"
+                  sizes="112px"
+                />
+              ) : null}
             </div>
             <p className="mt-1 border-t border-[#ddd9dc] pt-1 text-[10px] font-semibold">
               Available only in selected countries.
@@ -420,6 +497,29 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
                   </div>
                 ))}
               </dl>
+              {technicalSpecifications.map((group, groupIndex) => (
+                <div
+                  key={`${group.title}-${groupIndex}`}
+                  className="mt-2 border-t border-[#f4dfe2] pt-2"
+                >
+                  {group.title ? (
+                    <h3 className="mb-1 text-[9px] font-bold uppercase text-[#5b5660]">
+                      {group.title}
+                    </h3>
+                  ) : null}
+                  <dl className="space-y-1.5">
+                    {group.rows.map((row) => (
+                      <div
+                        key={`${row.label}-${row.value}`}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[9px] text-[#5b5660] sm:text-[10px]"
+                      >
+                        <dt>{row.label}</dt>
+                        <dd className="text-right font-medium">{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
             </div>
             <button
               type="button"
@@ -513,17 +613,37 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
             {activeTab === "details" ? (
               <p className="whitespace-pre-line">
                 {productDescription ||
-                  `${productName} is a commercial espresso machine from Casadio. Contact our team for model-specific details.`}
+                  `${productName} is a commercial espresso machine${brandName ? ` from ${brandName}` : ""}. Contact our team for model-specific details.`}
               </p>
             ) : activeTab === "specifications" ? (
-              <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-                {specifications.map(([label, value]) => (
-                  <div key={label} className="flex gap-1">
-                    <dt className="font-semibold">{label}:</dt>
-                    <dd>{value}</dd>
-                  </div>
+              <div className="space-y-3">
+                <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+                  {specifications.map(([label, value]) => (
+                    <div key={label} className="flex gap-1">
+                      <dt className="font-semibold">{label}:</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {technicalSpecifications.map((group, groupIndex) => (
+                  <section key={`${group.title}-${groupIndex}`}>
+                    {group.title ? (
+                      <h3 className="mb-1 font-semibold">{group.title}</h3>
+                    ) : null}
+                    <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+                      {group.rows.map((row) => (
+                        <div key={`${row.label}-${row.value}`} className="flex gap-1">
+                          <dt className="font-semibold">{row.label}:</dt>
+                          <dd>{row.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
                 ))}
-              </dl>
+                {!specifications.length && !technicalSpecifications.length ? (
+                  <p>No specifications are available for this product.</p>
+                ) : null}
+              </div>
             ) : (
               <p>No reviews yet. Be the first to share your experience with {productName}.</p>
             )}

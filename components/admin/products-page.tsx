@@ -2,16 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { AdminThumb } from "@/components/admin/admin-thumb";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { espressoUseLabels } from "@/lib/site";
 
 type Product = {
   id: string;
   name: string;
   slug: string;
   category: string;
+  uses: string[] | null;
+  brands: { name: string } | { name: string }[] | null;
   price: number | null;
   sale_price: number | null;
   stock: number;
@@ -19,18 +23,146 @@ type Product = {
   image_src: string | null;
 };
 
+type ProductCategory = "espresso_machine" | "grinder" | "coffee" | "flavour";
+const espressoMachineUseValues = [
+  "cafe",
+  "restaurant",
+  "home",
+  "office",
+  "hotel",
+] as const;
+type EspressoMachineUse = (typeof espressoMachineUseValues)[number];
+const espressoMachineUseCases = espressoMachineUseValues.map((value) => ({
+  value,
+  label: espressoUseLabels[value],
+}));
+const pulyCaffBrand = "Pulycaff";
+const espressoMachineBrandNames = [
+  "Casadio",
+  "Didiesse",
+  "La Nuova Era",
+  "Slayer",
+];
+
+const productCategories: {
+  value: "all" | ProductCategory;
+  label: string;
+}[] = [
+  { value: "all", label: "All Products" },
+  { value: "espresso_machine", label: "Espresso Machines" },
+  { value: "grinder", label: "Grinders" },
+  { value: "coffee", label: "Coffee" },
+  { value: "flavour", label: "Flavours" },
+];
+
+function categoryLabel(category: string) {
+  return (
+    productCategories.find((item) => item.value === category)?.label ??
+    category.replaceAll("_", " ")
+  );
+}
+
+function selectedProductCategory(value?: string): "all" | ProductCategory {
+  return productCategories.find((category) => category.value === value)?.value ?? "all";
+}
+
+function selectedEspressoMachineUse(value?: string): "all" | EspressoMachineUse {
+  return (
+    espressoMachineUseCases.find((use) => use.value === value)?.value ?? "all"
+  );
+}
+
+function productHasUse(product: Product, use: EspressoMachineUse) {
+  return product.uses?.some((value) => value.trim().toLowerCase() === use) ?? false;
+}
+
+function productBrandLabel(product: Product) {
+  const brand = Array.isArray(product.brands)
+    ? product.brands[0]
+    : product.brands;
+
+  return brand?.name ? canonicalBrandName(brand.name) : product.category === "espresso_machine" ? "Not assigned" : "—";
+}
+
+function productBrandValue(product: Product) {
+  const brand = Array.isArray(product.brands)
+    ? product.brands[0]
+    : product.brands;
+
+  return brand?.name?.trim() ? canonicalBrandName(brand.name) : "Not assigned";
+}
+
+function canonicalBrandName(name: string) {
+  const normalizedName = name.trim().replace(/\s+/g, " ").toLowerCase();
+  if (normalizedName === "puly caff" || normalizedName === "pulycaff") {
+    return pulyCaffBrand;
+  }
+  if (normalizedName === "dediese" || normalizedName === "didiese") {
+    return "Didiesse";
+  }
+  if (normalizedName === "doge") return "Doge";
+  return name.trim();
+}
+
 const currency = new Intl.NumberFormat("en-PH", {
   style: "currency",
   currency: "PHP",
   maximumFractionDigits: 2,
 });
 
-export function ProductsPage() {
+export function ProductsPage({
+  initialCategory,
+  initialBrand,
+  initialUse,
+  basePath = "/admin/products",
+  pageTitle = "Products",
+  pageDescription = "Add, edit, publish, and remove products from the catalog.",
+}: {
+  initialCategory?: string;
+  initialBrand?: string;
+  initialUse?: string;
+  basePath?: string;
+  pageTitle?: string;
+  pageDescription?: string;
+}) {
+  const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const categoryFilter = selectedProductCategory(initialCategory);
+  const brandFilter = initialBrand ? canonicalBrandName(initialBrand) : "all";
+  const useFilter =
+    categoryFilter === "espresso_machine"
+      ? selectedEspressoMachineUse(initialUse)
+      : "all";
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const categoryProducts =
+    categoryFilter === "all"
+      ? products
+      : products.filter((product) => product.category === categoryFilter);
+  const useFilteredProducts =
+    useFilter === "all"
+      ? categoryProducts
+      : categoryProducts.filter((product) => productHasUse(product, useFilter));
+  const brandOptionSet = new Set(
+    categoryProducts.map((product) => productBrandValue(product))
+  );
+  if (categoryFilter === "espresso_machine") {
+    espressoMachineBrandNames.forEach((brand) =>
+      brandOptionSet.add(canonicalBrandName(brand))
+    );
+    brandOptionSet.delete("Doge");
+  }
+  const brandOptions = [...brandOptionSet].sort((a, b) => a.localeCompare(b));
+  const visibleProducts =
+    brandFilter === "all"
+      ? useFilteredProducts
+      : categoryProducts.filter(
+          (product) =>
+            productBrandValue(product) === brandFilter &&
+            (useFilter === "all" || productHasUse(product, useFilter))
+        );
 
   useEffect(() => {
     let active = true;
@@ -39,7 +171,7 @@ export function ProductsPage() {
       try {
         const { data, error: loadError } = await createClient()
           .from("products")
-          .select("id, name, slug, category, price, sale_price, stock, status, image_src")
+          .select("id, name, slug, category, uses, price, sale_price, stock, status, image_src, brands(name)")
           .order("name", { ascending: true });
 
         if (loadError) throw loadError;
@@ -63,6 +195,24 @@ export function ProductsPage() {
     };
   }, []);
 
+  function updateProductFilters(
+    nextCategory: "all" | ProductCategory,
+    nextBrand: string,
+    nextUse: "all" | EspressoMachineUse
+  ) {
+    const params = new URLSearchParams();
+    if (nextCategory !== "all") params.set("category", nextCategory);
+    if (nextBrand !== "all") params.set("brand", nextBrand);
+    if (nextCategory === "espresso_machine" && nextUse !== "all") {
+      params.set("use", nextUse);
+    }
+    const query = params.toString();
+    router.replace(
+      query ? `${basePath}?${query}` : basePath,
+      { scroll: false }
+    );
+  }
+
   async function deleteProduct() {
     if (!deleteTarget || deleting) return;
     setDeleting(true);
@@ -79,6 +229,7 @@ export function ProductsPage() {
       setProducts((current) =>
         current.filter((product) => product.id !== deleteTarget.id)
       );
+      updateProductFilters(categoryFilter, "all", useFilter);
       setDeleteTarget(null);
     } catch (deleteError) {
       setError(
@@ -95,10 +246,8 @@ export function ProductsPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl text-[#2b2118]">Products</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Add, edit, publish, and remove products from the catalog.
-          </p>
+          <h1 className="font-serif text-3xl text-[#2b2118]">{pageTitle}</h1>
+          <p className="mt-1 text-sm text-zinc-500">{pageDescription}</p>
         </div>
         <Link
           href="/admin/products/new"
@@ -113,6 +262,174 @@ export function ProductsPage() {
           {error}
         </p>
       ) : null}
+
+      <div className="space-y-2 rounded-xl border border-[#eadfce] bg-white p-2">
+        <div
+          role="group"
+          aria-label="Filter products by category"
+          className="flex gap-2 overflow-x-auto"
+        >
+          {productCategories.map((category) => {
+            const count =
+              category.value === "all"
+                ? products.length
+                : products.filter(
+                    (product) => product.category === category.value
+                  ).length;
+            const selected = categoryFilter === category.value;
+
+            return (
+              <button
+                key={category.value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => updateProductFilters(category.value, "all", "all")}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                  selected
+                    ? "bg-[#d0122d] text-white"
+                    : "text-[#5d5148] hover:bg-[#faf6ef]"
+                }`}
+              >
+                {category.label}
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs ${
+                    selected ? "bg-white/20" : "bg-[#f4eee5]"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div
+          role="group"
+          aria-label="Filter products by brand"
+          className="flex gap-2 overflow-x-auto border-t border-[#f1e7dc] pt-2"
+        >
+          <span className="flex shrink-0 items-center px-2 text-xs font-semibold text-[#9b1020]">
+            Brand
+          </span>
+          <button
+            type="button"
+            aria-pressed={brandFilter === "all"}
+            onClick={() => updateProductFilters(categoryFilter, "all", useFilter)}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+              brandFilter === "all"
+                ? "bg-[#d0122d] text-white"
+                : "text-[#5d5148] hover:bg-[#faf6ef]"
+            }`}
+          >
+            All Brands
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs ${
+                brandFilter === "all" ? "bg-white/20" : "bg-[#f4eee5]"
+              }`}
+            >
+              {useFilteredProducts.length}
+            </span>
+          </button>
+          {brandOptions.map((brand) => {
+            const selected = brandFilter === brand;
+            const count = useFilteredProducts.filter(
+              (product) => productBrandValue(product) === brand
+            ).length;
+
+            return (
+              <button
+                key={brand}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => updateProductFilters(categoryFilter, brand, useFilter)}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                  selected
+                    ? "bg-[#d0122d] text-white"
+                    : "text-[#5d5148] hover:bg-[#faf6ef]"
+                }`}
+              >
+                {brand}
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs ${
+                    selected ? "bg-white/20" : "bg-[#f4eee5]"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {categoryFilter === "espresso_machine" ? (
+          <div
+            role="group"
+            aria-label="Filter espresso machines by use case"
+            className="flex gap-2 overflow-x-auto border-t border-[#f1e7dc] pt-2"
+          >
+            <span className="flex shrink-0 items-center px-2 text-xs font-semibold text-[#9b1020]">
+              Use
+            </span>
+            <button
+              type="button"
+              aria-pressed={useFilter === "all"}
+              onClick={() =>
+                updateProductFilters(categoryFilter, brandFilter, "all")
+              }
+              className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                useFilter === "all"
+                  ? "bg-[#d0122d] text-white"
+                  : "text-[#5d5148] hover:bg-[#faf6ef]"
+              }`}
+            >
+              All Uses
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs ${
+                  useFilter === "all" ? "bg-white/20" : "bg-[#f4eee5]"
+                }`}
+              >
+                {brandFilter === "all"
+                  ? categoryProducts.length
+                  : categoryProducts.filter(
+                      (product) => productBrandValue(product) === brandFilter
+                    ).length}
+              </span>
+            </button>
+            {espressoMachineUseCases.map(({ value, label }) => {
+              const selected = useFilter === value;
+              const count = categoryProducts.filter(
+                (product) =>
+                  productHasUse(product, value) &&
+                  (brandFilter === "all" ||
+                    productBrandValue(product) === brandFilter)
+              ).length;
+
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() =>
+                    updateProductFilters(categoryFilter, brandFilter, value)
+                  }
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                    selected
+                      ? "bg-[#d0122d] text-white"
+                      : "text-[#5d5148] hover:bg-[#faf6ef]"
+                  }`}
+                >
+                  {label}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs ${
+                      selected ? "bg-white/20" : "bg-[#f4eee5]"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
 
       {deleteTarget ? (
         <div
@@ -146,10 +463,11 @@ export function ProductsPage() {
       ) : null}
 
       <div className="overflow-x-auto rounded-xl border border-[#eadfce] bg-white">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-[880px] text-left text-sm">
           <thead className="bg-[#faf6ef] text-[#9b1020]">
             <tr>
               <th className="px-4 py-3 font-medium">Product</th>
+              <th className="px-4 py-3 font-medium">Brand</th>
               <th className="px-4 py-3 font-medium">Category</th>
               <th className="px-4 py-3 font-medium">Price</th>
               <th className="px-4 py-3 font-medium">Stock</th>
@@ -158,7 +476,7 @@ export function ProductsPage() {
             </tr>
           </thead>
           <tbody>
-            {products.map((product) => (
+            {visibleProducts.map((product) => (
               <tr key={product.id} className="border-t border-[#eadfce]">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
@@ -166,11 +484,29 @@ export function ProductsPage() {
                     <div>
                       <p className="font-medium text-[#2b2118]">{product.name}</p>
                       <p className="text-xs text-zinc-500">{product.slug}</p>
+                      {product.category === "espresso_machine" &&
+                      product.uses?.length ? (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {espressoMachineUseCases
+                            .filter(({ value }) => productHasUse(product, value))
+                            .map(({ value, label }) => (
+                              <span
+                                key={value}
+                                className="rounded-full bg-[#f4eee5] px-2 py-0.5 text-[10px] text-[#5d5148]"
+                              >
+                                {label}
+                              </span>
+                            ))}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 </td>
                 <td className="px-4 py-3 text-zinc-600">
-                  {product.category.replaceAll("_", " ")}
+                  {productBrandLabel(product)}
+                </td>
+                <td className="px-4 py-3 text-zinc-600">
+                  {categoryLabel(product.category)}
                 </td>
                 <td className="px-4 py-3 text-zinc-600">
                   {product.sale_price !== null
@@ -184,6 +520,15 @@ export function ProductsPage() {
                   {product.status === "draft" ? "Draft" : "Published"}
                 </td>
                 <td className="px-4 py-3">
+                  {product.category === "espresso_machine" ||
+                  product.category === "grinder" ? (
+                    <Link
+                      href={`/admin/products/details/${encodeURIComponent(product.slug)}`}
+                      className="mr-3 text-[#5d5148] hover:underline"
+                    >
+                      View details
+                    </Link>
+                  ) : null}
                   <Link
                     href={`/admin/products/${product.id}/edit`}
                     className="mr-3 text-[#d0122d] hover:underline"
@@ -201,16 +546,26 @@ export function ProductsPage() {
                 </td>
               </tr>
             ))}
-            {!loading && products.length === 0 ? (
+            {!loading && visibleProducts.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-400">
-                  No products yet. Add a product to get started.
+                <td colSpan={7} className="px-4 py-8 text-center text-zinc-400">
+                  {brandFilter !== "all"
+                    ? `No products found for ${brandFilter}${
+                        useFilter !== "all"
+                          ? ` in ${espressoUseLabels[useFilter]}`
+                          : ""
+                      }.`
+                    : useFilter !== "all"
+                    ? `No espresso machines found for ${espressoUseLabels[useFilter]}.`
+                    : categoryFilter === "all"
+                    ? "No products yet. Add a product to get started."
+                    : `No ${categoryLabel(categoryFilter).toLowerCase()} yet.`}
                 </td>
               </tr>
             ) : null}
             {loading ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
                   Loading products…
                 </td>
               </tr>

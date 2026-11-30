@@ -163,6 +163,12 @@ create table if not exists public.home_screens (
   button_href text,
   enabled boolean not null default true,
   sort_order integer not null default 0,
+  background_color text not null default '#D7192D',
+  text_color text not null default '#FFFFFF',
+  overlay_color text not null default '#000000',
+  overlay_opacity integer not null default 30,
+  button_color text not null default '#A20D21',
+  canvas_elements jsonb not null default '[]'::jsonb,
   media_id uuid references public.media (id) on delete set null,
   created_at timestamptz not null default now()
 );
@@ -180,6 +186,12 @@ alter table public.home_screens add column if not exists button_label text;
 alter table public.home_screens add column if not exists button_href text;
 alter table public.home_screens add column if not exists enabled boolean not null default true;
 alter table public.home_screens add column if not exists sort_order integer not null default 0;
+alter table public.home_screens add column if not exists background_color text not null default '#D7192D';
+alter table public.home_screens add column if not exists text_color text not null default '#FFFFFF';
+alter table public.home_screens add column if not exists overlay_color text not null default '#000000';
+alter table public.home_screens add column if not exists overlay_opacity integer not null default 30;
+alter table public.home_screens add column if not exists button_color text not null default '#A20D21';
+alter table public.home_screens add column if not exists canvas_elements jsonb not null default '[]'::jsonb;
 alter table public.home_screens add column if not exists media_id uuid references public.media (id) on delete set null;
 alter table public.home_screens add column if not exists created_at timestamptz not null default now();
 
@@ -363,7 +375,8 @@ values
   ('trust-secure', 'Secure Shopping', 'Shop with confidence', '', '', null, true, 18),
   ('promo', 'Get 20% OFF', 'On selected coffee products', 'Shop the Deal', '/coffee', '/images/marcafe-roasted-beans.png', true, 19),
   ('training-card', 'Barista Training', 'Learn. Practice. Master.', 'Enroll Now', '/training', '/images/training-hero.png', true, 20),
-  ('coffee-card', 'Marcafé', 'Premium Italian roasted coffee for every cup.', 'Explore Coffee', '/coffee', '/images/marcafe-roasted-beans.png', true, 21)
+  ('coffee-card', 'Marcafé', 'Premium Italian roasted coffee for every cup.', 'Explore Coffee', '/coffee', '/images/marcafe-roasted-beans.png', true, 21),
+  ('partner-cta', 'Partner with Prokrate', 'Experience the difference of working with the leading brands in the coffee industry.', 'Contact Us', '/contact', '/images/about-latte.png', true, 22)
 on conflict (slug) do nothing;
 
 update public.homepage_sections
@@ -457,6 +470,24 @@ create policy "Public read home screens" on public.home_screens for select using
 drop policy if exists "Admins write home screens" on public.home_screens;
 create policy "Admins write home screens" on public.home_screens
 for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+do $$
+begin
+  if exists (
+    select 1
+    from pg_publication
+    where pubname = 'supabase_realtime'
+  ) and not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'home_screens'
+  ) then
+    execute 'alter publication supabase_realtime add table public.home_screens';
+  end if;
+end
+$$;
 
 drop policy if exists "Public read services" on public.services;
 create policy "Public read services" on public.services for select using (true);

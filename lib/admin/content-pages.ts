@@ -17,6 +17,11 @@ const publishStatuses = [
   { value: "draft", label: "Draft" },
 ];
 
+const brandPublishStatuses = [
+  { value: "published", label: "Published" },
+  { value: "draft", label: "Not published" },
+];
+
 export const contentPages: Record<string, ContentPage> = {
   "products/categories": {
     table: "categories",
@@ -48,40 +53,9 @@ export const contentPages: Record<string, ContentPage> = {
         name: "status",
         label: "Status",
         type: "select",
-        options: publishStatuses,
+        options: brandPublishStatuses,
       },
       { name: "featured", label: "Featured", type: "checkbox" },
-      { name: "sort_order", label: "Display order", type: "number" },
-    ],
-  },
-  "homepage/sliders": {
-    table: "home_screens",
-    title: "Homepage Sliders",
-    description: "Manage the hero slides shown at the top of the homepage.",
-    labelKey: "title",
-    assignedTo: "homepage",
-    defaults: { fit: "cover", enabled: true, number: 0, sort_order: 0 },
-    fields: [
-      { name: "number", label: "Slide number", type: "number" },
-      { name: "link", label: "Slide link", type: "text" },
-      { name: "text", label: "Text", type: "textarea" },
-      { name: "eyebrow", label: "Eyebrow", type: "text" },
-      { name: "title", label: "Title", type: "text" },
-      { name: "subtitle", label: "Subtitle", type: "textarea" },
-      { name: "image_src", label: "Slide image", type: "image" },
-      { name: "alt", label: "Image description", type: "text" },
-      {
-        name: "fit",
-        label: "Image fit",
-        type: "select",
-        options: [
-          { value: "cover", label: "Cover" },
-          { value: "contain", label: "Contain" },
-        ],
-      },
-      { name: "button_label", label: "Button label", type: "text" },
-      { name: "button_href", label: "Button link", type: "text" },
-      { name: "enabled", label: "Show on homepage", type: "checkbox" },
       { name: "sort_order", label: "Display order", type: "number" },
     ],
   },

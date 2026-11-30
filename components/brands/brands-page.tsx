@@ -34,7 +34,10 @@ type BrandProductRow = {
   slug: string;
   category: string;
   image_src: string | null;
-  brands: { name: string; slug: string }[] | null;
+  brands:
+    | { name: string; slug: string; status: string }
+    | { name: string; slug: string; status: string }[]
+    | null;
 };
 type BrandLogoRecord = {
   id: string;
@@ -57,8 +60,7 @@ export function BrandsPage({ brand }: { brand?: string }) {
   const [productLoadError, setProductLoadError] = useState<string | null>(null);
   const selectedBrand =
     brandBoardLogos.find((item) => item.slug === brand)?.name ??
-    products.find((item) => item.brandSlug === brand)?.brand ??
-    brand?.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+    products.find((item) => item.brandSlug === brand)?.brand;
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -128,7 +130,7 @@ export function BrandsPage({ brand }: { brand?: string }) {
         for (let from = 0; ; from += pageSize) {
           const { data, error } = await supabase
             .from("products")
-            .select("id, name, slug, category, image_src, brands(name, slug)")
+            .select("id, name, slug, category, image_src, brands(name, slug, status)")
             .eq("status", "published")
             .order("name", { ascending: true })
             .order("id", { ascending: true })
@@ -142,8 +144,12 @@ export function BrandsPage({ brand }: { brand?: string }) {
         if (!active) return;
 
         setProducts(
-          rows.map((product) => {
-            const productBrand = product.brands?.[0];
+          rows.flatMap((product) => {
+            const productBrand = Array.isArray(product.brands)
+              ? product.brands[0]
+              : product.brands;
+            if (productBrand && productBrand.status !== "published") return [];
+
             return {
               id: product.id,
               name: product.name,

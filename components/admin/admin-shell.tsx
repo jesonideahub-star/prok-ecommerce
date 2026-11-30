@@ -2,7 +2,7 @@
 
 import type { ReactNode, FormEvent } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BarChart3,
   BookOpen,
@@ -22,7 +22,7 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Image from "@/components/media-image";
 import { createClient } from "@/lib/supabase/client";
@@ -34,7 +34,7 @@ const nav = [
     label: "Homepage",
     icon: Home,
     children: [
-      { href: "/admin/homepage/sliders", label: "Sliders" },
+      { href: "/admin/homepage/sliders", label: "Slider Templates" },
       { href: "/admin/homepage/sections", label: "Sections" },
       { href: "/admin/homepage/categories", label: "Categories" },
       { href: "/admin/homepage/content", label: "Training, Marcafé & News" },
@@ -43,6 +43,7 @@ const nav = [
       { href: "/admin/homepage/packages", label: "Packages" },
       { href: "/admin/homepage/top-sellers", label: "Top Sellers" },
       { href: "/admin/homepage/new-arrival", label: "New Arrival" },
+      { href: "/admin/homepage/footer-details", label: "Footer Details" },
     ],
   },
   {
@@ -62,6 +63,7 @@ const nav = [
     children: [
       { href: "/admin/products", label: "All Products" },
       { href: "/admin/products/new", label: "Add Product" },
+      { href: "/admin/products/details", label: "Product Details" },
       { href: "/admin/products/categories", label: "Categories" },
       { href: "/admin/products/inventory", label: "Inventory" },
     ],
@@ -84,9 +86,50 @@ const nav = [
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ] as const;
 
-function isActive(pathname: string, href: string, exact?: boolean) {
-  if (exact) return pathname === href;
-  return pathname === href || pathname.startsWith(`${href}/`);
+const productCategoryLinks = [
+  { value: "espresso_machine", label: "Espresso Machines" },
+  { value: "grinder", label: "Grinders" },
+  { value: "coffee", label: "Coffee" },
+  { value: "flavour", label: "Flavours" },
+];
+
+function productBrandNavLabel(name: string) {
+  const normalizedName = name.trim().replace(/\s+/g, " ").toLowerCase();
+  if (normalizedName === "puly caff" || normalizedName === "pulycaff") {
+    return "Pulycaff";
+  }
+  if (normalizedName === "dediese" || normalizedName === "didiese") {
+    return "Didiesse";
+  }
+  return name.trim();
+}
+
+function isActive(
+  pathname: string,
+  href: string,
+  exact?: boolean,
+  searchParams?: Pick<URLSearchParams, "get" | "has">
+) {
+  const [path, query] = href.split("?");
+  const pathIsActive = exact
+    ? pathname === path
+    : pathname === path || pathname.startsWith(`${path}/`);
+  if (!pathIsActive) return false;
+
+  if (query) {
+    const expected = new URLSearchParams(query);
+    for (const [key, value] of expected) {
+      if (searchParams?.get(key) !== value) return false;
+    }
+    return true;
+  }
+  if (path === "/admin/products") {
+    return (
+      !searchParams?.has("category") &&
+      !searchParams?.has("brand")
+    );
+  }
+  return true;
 }
 
 export function AdminShell({
@@ -98,13 +141,51 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [search, setSearch] = useState("");
+  const [productBrandNames, setProductBrandNames] = useState<string[]>([]);
+  const [productBrandLoadError, setProductBrandLoadError] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({
     Homepage: true,
     Navigation: true,
     Products: true,
     "News & Events": true,
   });
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadProductBrands() {
+      try {
+        const { data, error } = await createClient()
+          .from("brands")
+          .select("name")
+          .order("name", { ascending: true });
+
+        if (error) throw error;
+        if (!active) return;
+
+        setProductBrandNames(
+          [...new Set(
+            ((data ?? []) as { name: string }[])
+              .map((brand) => productBrandNavLabel(brand.name))
+              .filter(Boolean)
+          )].sort((a, b) => a.localeCompare(b))
+        );
+        setProductBrandLoadError("");
+      } catch (error) {
+        console.error("Unable to load product brands for the admin sidebar.", error);
+        if (active) {
+          setProductBrandLoadError("Brand filters could not be loaded.");
+        }
+      }
+    }
+
+    void loadProductBrands();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function signOut() {
     const supabase = createClient();
@@ -136,11 +217,11 @@ export function AdminShell({
             className="block rounded-xl bg-white px-2 py-2 xl:px-3 xl:py-3"
           >
             <Image
-              src="/images/logo-prokrate.png"
+              src="/images/pitcorp-header-logo.png"
               alt="Prokrate International Trading Corporation"
-              width={457}
-              height={124}
-              className="mx-auto h-8 w-auto xl:mx-0"
+              width={3508}
+              height={1374}
+              className="mx-auto h-5 w-auto xl:mx-0 xl:h-12"
             />
           </Link>
           <p className="mt-3 hidden px-1 text-[10px] tracking-[0.16em] text-[#f0cbd2] uppercase xl:block">
@@ -152,9 +233,18 @@ export function AdminShell({
           {nav.map((item) => {
             if ("children" in item) {
               const expanded = open[item.label] ?? false;
-              const childActive = item.children.some((child) =>
-                isActive(pathname, child.href)
-              );
+              const childActive =
+                item.children.some((child) =>
+                  isActive(
+                    pathname,
+                    child.href,
+                    child.href === "/admin/products",
+                    searchParams
+                  )
+                ) ||
+                (item.label === "Products" &&
+                  pathname === "/admin/products" &&
+                  (searchParams.has("category") || searchParams.has("brand")));
               return (
                 <div key={item.label} className="mb-1">
                   <button
@@ -189,13 +279,70 @@ export function AdminShell({
                           href={child.href}
                           className={cn(
                             "block rounded-md px-2 py-1.5 text-[#e7cbd1] hover:bg-white/10 hover:text-white",
-                            isActive(pathname, child.href) &&
+                            isActive(
+                              pathname,
+                              child.href,
+                              child.href === "/admin/products",
+                              searchParams
+                            ) &&
                               "bg-[#d0122d] text-white"
                           )}
                         >
                           {child.label}
                         </Link>
                       ))}
+                      {item.label === "Products" ? (
+                        <div className="mt-2 space-y-3 border-t border-white/10 pt-2">
+                          <div className="space-y-0.5">
+                            <p className="px-2 py-1 text-[9px] font-semibold tracking-[0.12em] text-[#cdaab2] uppercase">
+                              Product categories
+                            </p>
+                            {productCategoryLinks.map((category) => {
+                              const href = `/admin/products/details?category=${category.value}`;
+                              return (
+                                <Link
+                                  key={category.value}
+                                  href={href}
+                                  className={cn(
+                                    "block rounded-md px-2 py-1.5 text-[#e7cbd1] hover:bg-white/10 hover:text-white",
+                                    isActive(pathname, href, undefined, searchParams) &&
+                                      "bg-[#d0122d] text-white"
+                                  )}
+                                >
+                                  {category.label}
+                                </Link>
+                              );
+                            })}
+                          </div>
+                          <div className="space-y-0.5">
+                            <p className="px-2 py-1 text-[9px] font-semibold tracking-[0.12em] text-[#cdaab2] uppercase">
+                              Product brands
+                            </p>
+                            {productBrandLoadError ? (
+                              <p role="alert" className="px-2 py-1.5 text-[10px] text-[#ffd5db]">
+                                {productBrandLoadError}
+                              </p>
+                            ) : (
+                              productBrandNames.map((brand) => {
+                                const href = `/admin/products/details?brand=${encodeURIComponent(brand)}`;
+                                return (
+                                  <Link
+                                    key={brand}
+                                    href={href}
+                                    className={cn(
+                                      "block rounded-md px-2 py-1.5 text-[#e7cbd1] hover:bg-white/10 hover:text-white",
+                                      isActive(pathname, href, undefined, searchParams) &&
+                                        "bg-[#d0122d] text-white"
+                                    )}
+                                  >
+                                    {brand}
+                                  </Link>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

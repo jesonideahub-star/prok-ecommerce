@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { GrinderProductPage } from "@/components/grinders/grinder-product-page";
 import { EspressoMachineProductPage } from "@/components/espresso-machines/espresso-machine-product-page";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Product Details | Prokrate International",
@@ -13,8 +14,16 @@ export default async function Page({
   params,
 }: PageProps<"/products/[slug]">) {
   const { slug } = await params;
+  const supabase = await createClient();
+  const { data: product, error } = await supabase
+    .from("products")
+    .select("category")
+    .eq("slug", slug)
+    .maybeSingle();
 
-  if (slug === "nettuno-a1") {
+  if (error) throw error;
+
+  if (product?.category === "espresso_machine" || slug === "nettuno-a1") {
     return <EspressoMachineProductPage slug={slug} />;
   }
 

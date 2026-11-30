@@ -1,5 +1,6 @@
 "use client";
 
+import { espressoUseLabels } from "@/lib/site";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
@@ -35,6 +36,15 @@ type SpecificationGroup = { title: string; rows: SpecificationRow[] };
 type ColourGroup = "Standard Colours" | "Special Colours";
 type AvailableColour = { name: string; color: string; group: ColourGroup };
 type ExtraImage = { id?: string; image_src: string; alt: string; is_primary: boolean };
+type EspressoMachineUse = "cafe" | "restaurant" | "home" | "office" | "hotel";
+
+const espressoMachineUses: EspressoMachineUse[] = [
+  "cafe",
+  "restaurant",
+  "home",
+  "office",
+  "hotel",
+];
 
 const colourGroups: ColourGroup[] = ["Standard Colours", "Special Colours"];
 
@@ -97,6 +107,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     slug: "",
     description: "",
     category: "coffee",
+    uses: [] as string[],
     brand_id: "",
     sku: "",
     price: "" as number | "",
@@ -191,6 +202,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
           slug: data.slug ?? "",
           description: data.description ?? "",
           category: data.category ?? "coffee",
+          uses: Array.isArray(data.uses)
+            ? data.uses.filter((use: unknown): use is string => typeof use === "string")
+            : [],
           brand_id: data.brand_id ?? "",
           sku: data.sku ?? "",
           price: data.price ?? "",
@@ -376,6 +390,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
           }))
           .filter((group) => group.title && group.rows.length > 0),
         category: form.category,
+        uses: form.category === "espresso_machine" ? form.uses : [],
         brand_id: form.brand_id || null,
         sku: form.sku || null,
         price: form.price === "" ? null : Number(form.price),
@@ -569,6 +584,35 @@ export function ProductEditor({ productId }: { productId?: string }) {
             ))}
           </select>
         </label>
+        {form.category === "espresso_machine" ? (
+          <fieldset className="space-y-2 md:col-span-2">
+            <legend className="text-sm font-medium text-[#2b2118]">
+              Espresso machine uses
+            </legend>
+            <p className="text-xs text-zinc-500">
+              Select where this machine is suitable. These options also filter the espresso machine catalog.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {espressoMachineUses.map((use) => (
+                <label key={use} className="flex items-center gap-2 text-sm text-[#5d5148]">
+                  <input
+                    type="checkbox"
+                    checked={form.uses.includes(use)}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        uses: event.target.checked
+                          ? [...new Set([...current.uses, use])]
+                          : current.uses.filter((item) => item !== use),
+                      }))
+                    }
+                  />
+                  {espressoUseLabels[use]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         <label className="space-y-1.5">
           <Label>SKU</Label>
           <Input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} />

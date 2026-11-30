@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { EntityManager } from "@/components/admin/entity-manager";
 import { HomepageCategoriesManager } from "@/components/admin/homepage-categories-manager";
 import { HomepageContentManager } from "@/components/admin/homepage-content-manager";
+import { HomepageFooterManager } from "@/components/admin/homepage-footer-manager";
 import { HomepageLimitedOfferManager } from "@/components/admin/homepage-limited-offer-manager";
 import { HomepageNewArrivalManager } from "@/components/admin/homepage-new-arrival-manager";
 import { HomepageProductManager } from "@/components/admin/homepage-product-manager";
+import { HomepageSliderManager } from "@/components/admin/homepage-slider-manager";
 import { MediaLibraryPage } from "@/components/admin/media-library-page";
 import { NavigationMenuManager } from "@/components/admin/navigation-menu-manager";
 import { TrainingImageUploader } from "@/components/admin/training-image-uploader";
@@ -37,6 +39,14 @@ export default async function AdminContentPage({
 
   if (route === "homepage/content") {
     return <HomepageContentManager />;
+  }
+
+  if (route === "homepage/sliders") {
+    return <HomepageSliderManager />;
+  }
+
+  if (route === "homepage/footer-details") {
+    return <HomepageFooterManager />;
   }
 
   if (route === "homepage/limited-offer") {

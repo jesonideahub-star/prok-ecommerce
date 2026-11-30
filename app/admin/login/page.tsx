@@ -23,12 +23,12 @@ export default function AdminLoginPage() {
           aria-label="Go to Prokrate home"
         >
           <Image
-            src="/images/logo-prokrate.png"
+            src="/images/pitcorp-header-logo.png"
             alt="Prokrate International Trading Corporation"
-            width={457}
-            height={124}
+            width={3508}
+            height={1374}
             priority
-            className="h-10 w-auto"
+            className="h-12 w-auto"
           />
         </Link>
 
