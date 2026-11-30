@@ -371,12 +371,22 @@ export function MediaLibraryDashboard({
           {items.length.toLocaleString("en-PH")} images in library
         </div>
         {initialFolder ? (
-          <Link
-            href={`/admin/page-editor/${initialFolder}`}
-            className="inline-flex h-10 items-center rounded-md bg-[#d0122d] px-4 text-sm font-semibold text-white transition hover:bg-[#a91229]"
-          >
-            Create Editor
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {initialFolder === "coffee" ? (
+              <Link
+                href="/admin/marcafe-pages/coffee"
+                className="inline-flex h-10 items-center rounded-md border border-[#d0122d] bg-white px-4 text-sm font-semibold text-[#d0122d] transition hover:bg-[#fff3f4]"
+              >
+                Edit Marcafé page cards
+              </Link>
+            ) : null}
+            <Link
+              href={`/admin/page-editor/${initialFolder}`}
+              className="inline-flex h-10 items-center rounded-md bg-[#d0122d] px-4 text-sm font-semibold text-white transition hover:bg-[#a91229]"
+            >
+              Create Editor
+            </Link>
+          </div>
         ) : null}
       </header>
 

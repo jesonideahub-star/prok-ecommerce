@@ -55,7 +55,11 @@ export function CatalogProductCard({
           </p>
         ) : null}
         <p className="mt-1 text-[13px] font-medium text-[#2b2118] transition-colors duration-300 group-hover:text-[#d0122d] sm:text-[15px]">{name}</p>
-        {detail ? <p className="mt-1 text-xs text-zinc-500">{detail}</p> : null}
+        {detail ? (
+          <p className="mt-1 line-clamp-3 text-xs text-zinc-500" title={detail}>
+            {detail}
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );

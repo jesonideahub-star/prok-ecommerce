@@ -16,91 +16,184 @@ import {
 import { HomeReveal } from "@/components/home-reveal";
 import { diyCleaningProducts } from "@/lib/site";
 import { createClient } from "@/lib/supabase/client";
+import { PageHeroTemplate } from "@/components/site/page-hero-template";
 
 const servicesBucket = "Services";
 const servicesHeroFallback = "/images/services-banner.png";
 
-const services = [
-  {
-    title: "Diagnostics & Troubleshooting",
-    body: "Comprehensive diagnostics and systematic troubleshooting for reported machine issues.",
-    bullets: ["Systematic fault diagnosis", "Machine troubleshooting", "Repair recommendations"],
-    image: "/images/service-diagnostics.png",
-    imageName: "Screenshot_9.png",
-    alt: "Espresso machine components inspected for troubleshooting",
-    icon: Cog,
-    href: "#contact",
-  },
-  {
-    title: "Boiler Reconditioning",
-    body: "Thorough cleaning and complete overhaul of boilers, including all related components and fittings.",
-    bullets: ["Thorough boiler cleaning", "Complete component and fitting overhaul"],
-    image: "/images/service-maintenance.png",
-    imageName: "685847946_2666894757029907_1940736683891233570_n.jpg",
-    alt: "Espresso machine components disassembled for boiler reconditioning",
-    icon: Wrench,
-    href: "#contact",
-  },
-  {
-    title: "Clean Solution Support",
-    body: "Complete cleaning solutions and guidance for a safe and hygienic coffee setup.",
-    bullets: ["Cleaning chemicals & tools", "Equipment cleaning guide", "Hygiene best practices"],
-    image: "/images/puly-caff-new.png",
-    alt: "Puly Caff professional coffee equipment cleaner",
-    icon: Sparkles,
-    href: "/cleaning-solution",
-  },
-  {
-    title: "Water Softener Regeneration",
-    body: "Inspection and testing of water hardness, vessel cleaning, and application of regeneration agents to restore optimal water quality for espresso machines.",
-    bullets: ["Water hardness inspection and testing", "Vessel cleaning", "Regeneration for optimal water quality"],
-    image: "/images/machine-services-hero.jpg",
-    imageName: "684295376_1339860344675084_2577765504456336764_n.jpg",
-    alt: "Espresso machine service technician inspecting equipment",
-    icon: Wrench,
-    href: "#contact",
-  },
-  {
-    title: "Total Overhauling",
-    body: "Complete machine restoration including descaling of calcium buildup, rust removal, chassis repainting, and polishing of stainless-steel body panels.",
-    bullets: ["Calcium descaling and rust removal", "Chassis repainting", "Stainless-steel panel polishing"],
-    image: "/images/machine-services-hero.png",
-    imageName: "Screenshot_10.png",
-    alt: "Espresso machine undergoing complete restoration",
-    icon: Wrench,
-    href: "#contact",
-  },
-  {
-    title: "After-Sales Support",
-    body: "We’re here after your purchase—ongoing support whenever you need it.",
-    bullets: ["Technical support", "Service & repairs", "Customer care"],
-    image: "/images/about-services.png",
-    alt: "Coffee equipment supported by Prokrate service specialists",
-    icon: Headset,
-    href: "#contact",
-  },
-] as const;
+type ServiceCardPlacement = "services" | "more";
+type ServiceCardIcon = "cog" | "wrench" | "sparkles" | "headset";
 
-const moreServices = [
+type ServicePageCard = {
+  id: string;
+  title: string;
+  description: string;
+  bullets: string[];
+  image_src: string;
+  image_alt: string;
+  icon_key: ServiceCardIcon;
+  href: string;
+  placement: ServiceCardPlacement;
+  sort_order: number;
+  enabled: boolean;
+};
+
+const fallbackServiceCards: ServicePageCard[] = [
   {
+    id: "diagnostics",
     title: "Diagnostics & Troubleshooting",
-    description:
-      "Comprehensive diagnostics and systematic troubleshooting for reported machine issues.",
-    image: "/images/service-diagnostics.png",
-    imageName: "Screenshot_9.png",
+    description: "Comprehensive diagnostics and systematic troubleshooting for reported machine issues.",
+    bullets: ["Systematic fault diagnosis", "Machine troubleshooting", "Repair recommendations"],
+    image_src: "/images/service-diagnostics.png",
+    image_alt: "Espresso machine components inspected for troubleshooting",
+    icon_key: "cog",
     href: "#contact",
+    placement: "services",
+    sort_order: 0,
+    enabled: true,
   },
   {
+    id: "boiler-reconditioning",
+    title: "Boiler Reconditioning",
+    description: "Thorough cleaning and complete overhaul of boilers, including all related components and fittings.",
+    bullets: ["Thorough boiler cleaning", "Complete component and fitting overhaul"],
+    image_src: "/images/service-maintenance.png",
+    image_alt: "Espresso machine components disassembled for boiler reconditioning",
+    icon_key: "wrench",
+    href: "#contact",
+    placement: "services",
+    sort_order: 1,
+    enabled: true,
+  },
+  {
+    id: "clean-solution-support",
+    title: "Clean Solution Support",
+    description: "Complete cleaning solutions and guidance for a safe and hygienic coffee setup.",
+    bullets: ["Cleaning chemicals & tools", "Equipment cleaning guide", "Hygiene best practices"],
+    image_src: "/images/puly-caff-new.png",
+    image_alt: "Puly Caff professional coffee equipment cleaner",
+    icon_key: "sparkles",
+    href: "/cleaning-solution",
+    placement: "services",
+    sort_order: 2,
+    enabled: true,
+  },
+  {
+    id: "water-softener-regeneration",
+    title: "Water Softener Regeneration",
+    description: "Inspection and testing of water hardness, vessel cleaning, and application of regeneration agents to restore optimal water quality for espresso machines.",
+    bullets: ["Water hardness inspection and testing", "Vessel cleaning", "Regeneration for optimal water quality"],
+    image_src: "/images/machine-services-hero.jpg",
+    image_alt: "Espresso machine service technician inspecting equipment",
+    icon_key: "wrench",
+    href: "#contact",
+    placement: "services",
+    sort_order: 3,
+    enabled: true,
+  },
+  {
+    id: "total-overhauling",
+    title: "Total Overhauling",
+    description: "Complete machine restoration including descaling of calcium buildup, rust removal, chassis repainting, and polishing of stainless-steel body panels.",
+    bullets: ["Calcium descaling and rust removal", "Chassis repainting", "Stainless-steel panel polishing"],
+    image_src: "/images/machine-services-hero.png",
+    image_alt: "Espresso machine undergoing complete restoration",
+    icon_key: "wrench",
+    href: "#contact",
+    placement: "services",
+    sort_order: 4,
+    enabled: true,
+  },
+  {
+    id: "after-sales-support",
+    title: "After-Sales Support",
+    description: "We’re here after your purchase—ongoing support whenever you need it.",
+    bullets: ["Technical support", "Service & repairs", "Customer care"],
+    image_src: "/images/about-services.png",
+    image_alt: "Coffee equipment supported by Prokrate service specialists",
+    icon_key: "headset",
+    href: "#contact",
+    placement: "services",
+    sort_order: 5,
+    enabled: true,
+  },
+  {
+    id: "more-diagnostics",
+    title: "Diagnostics & Troubleshooting",
+    description: "Comprehensive diagnostics and systematic troubleshooting for reported machine issues.",
+    bullets: [],
+    image_src: "/images/service-diagnostics.png",
+    image_alt: "Espresso machine components inspected for troubleshooting",
+    icon_key: "cog",
+    href: "#contact",
+    placement: "more",
+    sort_order: 0,
+    enabled: true,
+  },
+  {
+    id: "more-total-overhauling",
     title: "Total Overhauling",
     description: "Descaling, component rebuild, and full machine refurbishment.",
-    image: "/images/machine-services-hero.png",
-    imageName: "Screenshot_10.png",
+    bullets: [],
+    image_src: "/images/machine-services-hero.png",
+    image_alt: "Espresso machine undergoing complete restoration",
+    icon_key: "wrench",
     href: "#contact",
+    placement: "more",
+    sort_order: 1,
+    enabled: true,
   },
-] as const;
+];
+
+const serviceIconMap = {
+  cog: Cog,
+  wrench: Wrench,
+  sparkles: Sparkles,
+  headset: Headset,
+} satisfies Record<ServiceCardIcon, typeof Cog>;
+
+const legacyServiceImageNames: Record<string, string> = {
+  "/images/service-diagnostics.png": "Screenshot_9.png",
+  "/images/service-maintenance.png": "685847946_2666894757029907_1940736683891233570_n.jpg",
+  "/images/machine-services-hero.jpg": "684295376_1339860344675084_2577765504456336764_n.jpg",
+  "/images/machine-services-hero.png": "Screenshot_10.png",
+};
 
 export function ServicesPage() {
   const [servicesImages, setServicesImages] = useState<Record<string, string>>({});
+  const [serviceCards, setServiceCards] = useState(fallbackServiceCards);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadServiceCards() {
+      try {
+        const { data, error } = await createClient()
+          .from("service_page_cards")
+          .select("id, title, description, bullets, image_src, image_alt, icon_key, href, placement, sort_order, enabled")
+          .eq("enabled", true)
+          .order("placement", { ascending: true })
+          .order("sort_order", { ascending: true });
+
+        if (error) throw error;
+        if (active) setServiceCards((data ?? []) as ServicePageCard[]);
+      } catch (error) {
+        console.error("Unable to load Services page cards.", error);
+      }
+    }
+
+    void loadServiceCards();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const primaryServiceCards = serviceCards.filter(
+    (service) => service.placement === "services"
+  );
+  const moreServiceCards = serviceCards.filter(
+    (service) => service.placement === "more"
+  );
 
   useEffect(() => {
     let active = true;
@@ -165,6 +258,7 @@ export function ServicesPage() {
 
   return (
     <main className="flex-1 overflow-hidden bg-[#fff5f4] text-[#292226]">
+      <PageHeroTemplate pageSlug="services" fallback={
       <section className="relative isolate min-h-[230px] overflow-hidden border-y border-[#f3c9c4] bg-[linear-gradient(100deg,#fffdfa_0%,#fff9f5_43%,#f8e6df_60%,#321e19_100%)] sm:min-h-[250px]">
         <div className="absolute inset-y-0 right-0 w-[64%]">
           <Image
@@ -207,6 +301,7 @@ export function ServicesPage() {
           </div>
         </div>
       </section>
+      } />
 
       <section
         id="services"
@@ -217,26 +312,26 @@ export function ServicesPage() {
           <div className="absolute -right-36 bottom-0 size-[460px] rounded-full border-[32px] border-[#f7bbc0]/25" />
         </div>
         <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((service) => {
-            const Icon = service.icon;
+          {primaryServiceCards.map((service) => {
+            const Icon = serviceIconMap[service.icon_key] ?? Wrench;
+            const legacyImageName = legacyServiceImageNames[service.image_src];
+            const imageSrc =
+              (legacyImageName && servicesImages[legacyImageName]) || service.image_src;
             return (
               <article
-                key={service.title}
+                key={service.id}
                 className="flex min-h-[160px] overflow-hidden rounded-[15px] border border-[#f2e3df] bg-white/80 p-2 shadow-[0_4px_14px_rgba(80,40,30,.05)] sm:min-h-[175px] sm:p-2.5"
               >
                 <div className="relative min-h-full w-[37%] shrink-0 overflow-hidden rounded-[10px] bg-[#f7eee9]">
-                  <Image
-                    src={
-                      ("imageName" in service &&
-                        service.imageName &&
-                        servicesImages[service.imageName]) ||
-                      service.image
-                    }
-                    alt={service.alt}
-                    fill
-                    sizes="(min-width: 1024px) 15vw, (min-width: 640px) 25vw, 40vw"
-                    className="object-cover"
-                  />
+                  {imageSrc ? (
+                    <Image
+                      src={imageSrc}
+                      alt={service.image_alt || service.title}
+                      fill
+                      sizes="(min-width: 1024px) 15vw, (min-width: 640px) 25vw, 40vw"
+                      className="object-cover"
+                    />
+                  ) : null}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col pl-2.5 pr-1 py-1">
                   <div className="flex items-center gap-2">
@@ -248,12 +343,12 @@ export function ServicesPage() {
                     </h2>
                   </div>
                   <p className="mt-1.5 text-[10px] leading-[1.4] text-[#5b5350]">
-                    {service.body}
+                    {service.description}
                   </p>
                   <ul className="mt-1.5 space-y-0.5">
-                    {service.bullets.map((bullet) => (
+                    {service.bullets.map((bullet, index) => (
                       <li
-                        key={bullet}
+                        key={`${service.id}-${index}`}
                         className="flex items-start gap-1 text-[9px] leading-tight text-[#4c4542]"
                       >
                         <Check className="mt-px size-2.5 shrink-0 rounded-full bg-[#e50925] p-[2px] text-white" />
@@ -262,7 +357,7 @@ export function ServicesPage() {
                     ))}
                   </ul>
                   <Link
-                    href={service.href}
+                    href={service.href || "#contact"}
                     className="mt-auto inline-flex items-center gap-1 pt-1.5 text-[10px] font-semibold text-[#d7192d] hover:underline"
                   >
                     Learn More
@@ -275,47 +370,52 @@ export function ServicesPage() {
         </div>
       </section>
 
-      <section className="bg-[#fff8f6] px-4 pb-3 sm:px-6">
-        <div className="mx-auto max-w-[1280px]">
-          <div className="flex items-center gap-3">
-            <span className="h-px flex-1 bg-[#ed7d83]" />
-            <h2 className="font-serif text-[15px] font-bold text-[#362621] sm:text-[18px]">
-              More Services
-            </h2>
-            <span className="h-px flex-1 bg-[#ed7d83]" />
+      {moreServiceCards.length ? (
+        <section className="bg-[#fff8f6] px-4 pb-3 sm:px-6">
+          <div className="mx-auto max-w-[1280px]">
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-[#ed7d83]" />
+              <h2 className="font-serif text-[15px] font-bold text-[#362621] sm:text-[18px]">
+                More Services
+              </h2>
+              <span className="h-px flex-1 bg-[#ed7d83]" />
+            </div>
+            <div className="mx-auto mt-2 grid max-w-[760px] grid-cols-1 gap-2 sm:grid-cols-2">
+              {moreServiceCards.map((service) => {
+                const legacyImageName = legacyServiceImageNames[service.image_src];
+                const imageSrc =
+                  (legacyImageName && servicesImages[legacyImageName]) || service.image_src;
+                return (
+                  <Link
+                    key={service.id}
+                    href={service.href}
+                    className="group relative isolate flex min-h-[130px] items-end overflow-hidden rounded-xl border border-white shadow-[0_4px_12px_rgba(80,40,30,.1)] sm:min-h-[150px]"
+                  >
+                    {imageSrc ? (
+                      <Image
+                        src={imageSrc}
+                        alt={service.image_alt || service.title}
+                        fill
+                        sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : null}
+                    <span className="absolute inset-0 -z-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                    <span className="relative z-10 p-3 text-white">
+                      <span className="block font-serif text-[13px] leading-tight font-bold sm:text-[15px]">
+                        {service.title}
+                      </span>
+                      <span className="mt-1 block max-w-[36ch] text-[9px] leading-snug text-white/90 sm:text-[10px]">
+                        {service.description}
+                      </span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
-          <div className="mx-auto mt-2 grid max-w-[760px] grid-cols-1 gap-2 sm:grid-cols-2">
-            {moreServices.map((service) => (
-              <Link
-                key={service.title}
-                href={service.href}
-                className="group relative isolate flex min-h-[130px] items-end overflow-hidden rounded-xl border border-white shadow-[0_4px_12px_rgba(80,40,30,.1)] sm:min-h-[150px]"
-              >
-                <Image
-                  src={
-                    (service.imageName &&
-                      servicesImages[service.imageName]) ||
-                    service.image
-                  }
-                  alt=""
-                  fill
-                  sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <span className="absolute inset-0 -z-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-                <span className="relative z-10 p-3 text-white">
-                  <span className="block font-serif text-[13px] leading-tight font-bold sm:text-[15px]">
-                    {service.title}
-                  </span>
-                  <span className="mt-1 block max-w-[36ch] text-[9px] leading-snug text-white/90 sm:text-[10px]">
-                    {service.description}
-                  </span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       <section className="relative isolate overflow-hidden bg-[linear-gradient(135deg,#fff8f6_0%,#fff0ef_50%,#fff8f6_100%)] px-5 py-7 sm:px-8 sm:py-10">
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">

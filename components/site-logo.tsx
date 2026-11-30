@@ -6,12 +6,14 @@ import { cn } from "@/lib/utils";
 export function SiteLogo({
   className,
   imageSrc = "/images/prokrate-international-logo.png",
+  imageAlt = "Prokrate International Trading Corporation",
   imageWidth = 2657,
   imageHeight = 768,
   tagline,
 }: {
   className?: string;
   imageSrc?: string;
+  imageAlt?: string;
   imageWidth?: number;
   imageHeight?: number;
   tagline?: string;
@@ -24,7 +26,7 @@ export function SiteLogo({
       <span className="flex min-w-0 items-center justify-center">
         <Image
           src={imageSrc}
-          alt="Prokrate International Trading Corporation"
+          alt={imageAlt}
           width={imageWidth}
           height={imageHeight}
           unoptimized

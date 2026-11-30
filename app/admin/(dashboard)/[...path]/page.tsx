@@ -9,12 +9,16 @@ import { HomepageNewArrivalManager } from "@/components/admin/homepage-new-arriv
 import { HomepageProductManager } from "@/components/admin/homepage-product-manager";
 import { HomepageSliderManager } from "@/components/admin/homepage-slider-manager";
 import { MediaLibraryPage } from "@/components/admin/media-library-page";
+import { MarcafePagesManager } from "@/components/admin/marcafe-pages-manager";
 import { NavigationMenuManager } from "@/components/admin/navigation-menu-manager";
 import { PageContentEditor } from "@/components/admin/page-content-editor";
+import { PageHeroTemplateManager } from "@/components/admin/page-hero-template-manager";
+import { ServicesPageManager } from "@/components/admin/services-page-manager";
 import { TrainingImageUploader } from "@/components/admin/training-image-uploader";
 import { contentPages } from "@/lib/admin/content-pages";
 import { adminPageImageFolders } from "@/lib/admin/page-image-folders";
 import { isNavigationMenuKey } from "@/lib/navigation-menu-content";
+import { isPageHeroSlug } from "@/lib/cms/page-hero";
 
 export default async function AdminContentPage({
   params,
@@ -33,6 +37,19 @@ export default async function AdminContentPage({
         initialFolder="homepage"
       />
     );
+  }
+
+  if (route === "marcafe-pages/coffee") {
+    return <MarcafePagesManager />;
+  }
+
+  if (route === "services") {
+    return <ServicesPageManager />;
+  }
+
+  if (path[0] === "hero-templates") {
+    if (path.length !== 2 || !isPageHeroSlug(path[1])) notFound();
+    return <PageHeroTemplateManager key={path[1]} pageSlug={path[1]} />;
   }
 
   if (path[0] === "page-images") {

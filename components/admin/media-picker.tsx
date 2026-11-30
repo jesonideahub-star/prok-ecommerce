@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 
+import Image from "@/components/media-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { mediaPublicPath } from "@/lib/admin/utils";
 import { createClient } from "@/lib/supabase/client";
-import { mediaUrl } from "@/lib/supabase/media";
 
 export function MediaPicker({
   label,
@@ -82,8 +82,14 @@ export function MediaPicker({
       <Label>{label}</Label>
       {value ? (
         <div className="overflow-hidden rounded-lg border border-[#eadfce] bg-[#faf6ef]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={mediaUrl(value)} alt="" className="h-36 w-full object-contain" />
+          <Image
+            src={value}
+            alt=""
+            width={640}
+            height={288}
+            className="h-36 w-full object-contain"
+            sizes="(min-width: 1280px) 25vw, 100vw"
+          />
         </div>
       ) : null}
       <Input type="text" value={value ?? ""} onChange={(event) => onChange(event.target.value)} placeholder="/images/..." />

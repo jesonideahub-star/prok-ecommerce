@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type SeriesKey = "mignon" | "commercial" | "manual";
 type GrinderType = "on-demand" | "traditional" | "automatic";
+type KnownGrinder = (typeof grinders)[number];
 
 export type GrinderProduct = {
   name: string;
@@ -50,9 +51,6 @@ export type GrinderCatalogDetails = {
   variants: GrinderCatalogVariant[];
 };
 
-export const grinderBucket = "Grinders";
-const imageExtensions = /\.(avif|gif|jpe?g|png|webp)$/i;
-
 function readTechnicalSpecificationGroups(value: unknown): GrinderTechnicalSpecificationGroup[] {
   if (!Array.isArray(value)) return [];
 
@@ -79,7 +77,7 @@ function readTechnicalSpecificationGroups(value: unknown): GrinderTechnicalSpeci
 
 function normalizeFilename(filename: string) {
   return filename
-    .replace(imageExtensions, "")
+    .replace(/\.(avif|gif|jpe?g|png|webp)$/i, "")
     .replace(/^product-/i, "")
     .toLowerCase()
     .normalize("NFD")
@@ -87,144 +85,76 @@ function normalizeFilename(filename: string) {
     .replace(/[^a-z0-9]/g, "");
 }
 
-function grinderDisplayName(filename: string) {
-  return filename
-    .replace(imageExtensions, "")
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
-}
-
-function grinderProductName(filename: string) {
-  const name = grinderDisplayName(filename)
-    .replace(/\s+(?:front(?:\s+(?:left|right))?|back(?:\s+(?:left|right))?|left|right|side|detail|fr|lat\s+(?:dx|sx)|trequa)$/i, "")
-    .trim();
-
-  return /^atom w 65$/i.test(name) ? "Atom Touch 65" : name;
-}
-
-function grinderImagePriority(filename?: string) {
-  if (!filename) return 1;
-  const name = grinderDisplayName(filename);
-  if (/\bfront(?:\s+(?:left|right))?\b/i.test(name) || /\bfr$/i.test(name)) return 0;
-  if (/\b(?:back|left|right|side|detail|lat\s+(?:dx|sx)|trequa)$/i.test(name)) return 2;
-  return 1;
-}
-
-const knownGrinders = new Map(
+const knownGrinders = new Map<string, KnownGrinder>(
   grinders.map((item) => [normalizeFilename(item.src.split("/").at(-1) ?? ""), item])
 );
 
-function grinderBrand(folder?: string) {
-  if (!folder) return "Other";
-  if (/^eureka grinder$/i.test(folder.trim())) return "Eureka 1920";
-  if (/^casadio grinder$/i.test(folder.trim())) return "Casadio";
-  return folder
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+function grinderSeries(series: string | null, name: string, known?: KnownGrinder): SeriesKey {
+  const normalizedSeries = series?.trim().toLowerCase() ?? "";
+  if (normalizedSeries.includes("mignon")) return "mignon";
+  if (normalizedSeries.includes("manual") || /baby|hand grinder/i.test(name)) {
+    return "manual";
+  }
+  if (normalizedSeries.includes("commercial")) return "commercial";
+  return known?.series ?? "commercial";
 }
 
-function grinderSeries(filename: string): SeriesKey {
-  if (/baby\s+grinder/i.test(filename)) return "manual";
-  return /mignon|libra|silenzio/i.test(filename) ? "mignon" : "commercial";
-}
-
-function grinderType(filename: string): GrinderType {
-  if (/baby\s+grinder/i.test(filename)) return "traditional";
-  if (/automatic|auto/i.test(filename)) return "automatic";
-  if (/traditional|manual/i.test(filename)) return "traditional";
+function grinderType(name: string): GrinderType {
+  if (/automatic|auto tamper/i.test(name)) return "automatic";
+  if (/traditional|manual|hand grinder|baby grinder/i.test(name)) return "traditional";
   return "on-demand";
 }
 
-function groupGrinderImages(products: GrinderProduct[]) {
-  const grouped = new Map<string, GrinderProduct>();
-
-  for (const product of products) {
-    const name = product.name || grinderProductName(product.imageName ?? "");
-    const key = `${normalizeFilename(product.brand)}:${normalizeFilename(name)}`;
-    const existing = grouped.get(key);
-
-    if (
-      !existing ||
-      grinderImagePriority(product.imageName) < grinderImagePriority(existing.imageName)
-    ) {
-      grouped.set(key, { ...product, name });
-    }
-  }
-
-  return [...grouped.values()];
+function grinderBrandName(name: string) {
+  return /^eureka(?:\s+1920)?$/i.test(name.trim()) ? "Eureka 1920" : name;
 }
 
 export async function loadGrinders(): Promise<GrinderProduct[]> {
   const supabase = createClient();
-  const bucket = supabase.storage.from(grinderBucket);
+  const { data, error } = await supabase
+    .from("products")
+    .select("name, image_src, series, uses, brands(name)")
+    .eq("category", "grinder")
+    .eq("status", "published")
+    .order("name", { ascending: true });
 
-  async function listDirectory(path: string) {
-    const entries = [];
-    const limit = 1000;
+  if (error) throw error;
 
-    for (let offset = 0; ; offset += limit) {
-      const { data, error } = await bucket.list(path, {
-        limit,
-        offset,
-        sortBy: { column: "name", order: "asc" },
-      });
+  return ((data ?? []) as {
+    name: string;
+    image_src: string | null;
+    series: string | null;
+    uses: string[] | null;
+    brands: { name: string } | { name: string }[] | null;
+  }[]).flatMap((product) => {
+    const knownProduct = knownGrinders.get(normalizeFilename(product.name));
+    const imageSrc = product.image_src || knownProduct?.src;
+    if (!imageSrc) return [];
 
-      if (error) throw error;
-      entries.push(...(data ?? []));
-      if (!data || data.length < limit) break;
-    }
-
-    return entries;
-  }
-
-  async function walk(path: string, parentBrand?: string): Promise<GrinderProduct[]> {
-    const entries = await listDirectory(path);
-    const products: GrinderProduct[] = [];
-
-    for (const entry of entries) {
-      const entryPath = path ? `${path}/${entry.name}` : entry.name;
-      if (entry.id === null) {
-        products.push(...(await walk(entryPath, parentBrand ?? entry.name)));
-        continue;
-      }
-
-      if (!imageExtensions.test(entry.name)) continue;
-
-      const normalizedName = normalizeFilename(entry.name);
-      const knownProduct =
-        knownGrinders.get(normalizedName) ??
-        [...knownGrinders.entries()].find(([filename]) =>
-          normalizedName.endsWith(filename)
-        )?.[1];
-      const series = knownProduct?.series ?? grinderSeries(entry.name);
-      products.push({
-        name: knownProduct?.name ?? grinderProductName(entry.name),
-        brand: knownProduct?.brand ?? grinderBrand(parentBrand),
-        series,
-        type: grinderType(entry.name),
-        uses:
-          knownProduct?.uses ??
-          (series === "mignon"
-            ? ["home", "office", "cafe"]
-            : series === "manual"
-              ? ["home", "office"]
-              : ["cafe", "restaurant", "hotel", "office"]),
-        src: bucket.getPublicUrl(entryPath).data.publicUrl,
-        detail: knownProduct && "detail" in knownProduct ? knownProduct.detail : undefined,
-        imageName: entry.name,
-      });
-    }
-
-    return products;
-  }
-
-  return groupGrinderImages(await walk("")).sort(
-    (a, b) => a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name)
-  );
+    const relatedBrand = Array.isArray(product.brands)
+      ? product.brands[0]?.name
+      : product.brands?.name;
+    const series = grinderSeries(product.series, product.name, knownProduct);
+    return [{
+      name: product.name,
+      brand: grinderBrandName(relatedBrand || knownProduct?.brand || "Other"),
+      series,
+      type: grinderType(product.name),
+      uses:
+        product.uses?.length
+          ? product.uses
+          : knownProduct?.uses ??
+            (series === "mignon"
+              ? ["home", "office", "cafe"]
+              : series === "manual"
+                ? ["home", "office"]
+                : ["cafe", "restaurant", "hotel", "office"]),
+      src: imageSrc,
+      detail:
+        knownProduct && "detail" in knownProduct ? knownProduct.detail : undefined,
+      imageName: imageSrc.split("/").at(-1),
+    }];
+  });
 }
 
 export function grinderProductSlug(product: Pick<GrinderProduct, "brand" | "name">) {

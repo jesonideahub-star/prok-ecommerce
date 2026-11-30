@@ -8,10 +8,11 @@ import { ChevronDown, LoaderCircle, RotateCcw } from "lucide-react";
 import { CatalogAd } from "@/components/ads/catalog-ad";
 import { CatalogProductCard } from "@/components/catalog-product-card";
 import {
-  catalogHeroFloatLeft,
-  catalogHeroFloatRight,
-  CollectionBanner,
-} from "@/components/collection-banner";
+  defaultMarcafeHeroTemplate,
+  normalizeMarcafeHeroTemplate,
+  safeHeroColor,
+  type MarcafeHeroTemplate,
+} from "@/lib/cms/marcafe-hero";
 import {
   coffeeCatalogCopy,
   coffeeCategories,
@@ -23,6 +24,7 @@ import { cn } from "@/lib/utils";
 
 type SortKey = "default" | "az" | "za";
 type CoffeeProduct = {
+  id: string;
   name: string;
   brand: string;
   category: "beans" | "pods";
@@ -31,12 +33,173 @@ type CoffeeProduct = {
   src: string;
 };
 
-const coffeeBucket = "Marcafe";
-const imageExtensions = /\.(avif|gif|jpe?g|png|webp)$/i;
+type CoffeeProductRow = {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  description: string | null;
+  image_src: string | null;
+  coffee_category: string | null;
+  brews: string[] | null;
+  brands:
+    | { name: string; slug: string }
+    | { name: string; slug: string }[]
+    | null;
+};
 
-function normalizeCoffeeFilename(filename: string) {
-  return filename
-    .replace(imageExtensions, "")
+type CoffeePageCard = {
+  id: string;
+  slug: "beans" | "pods";
+  title: string;
+  caption: string;
+  image_src: string;
+  image_alt: string;
+  overlay: "accent" | "white";
+  sort_order: number;
+};
+
+const defaultCoffeeCards: CoffeePageCard[] = coffeeCategories.map(
+  (category, index) => ({
+    id: category.slug,
+    slug: category.slug,
+    title: category.title,
+    caption: category.caption,
+    image_src: category.src,
+    image_alt: category.title,
+    overlay: category.overlay === "orange" ? "accent" : "white",
+    sort_order: index,
+  })
+);
+
+function CoffeeHeroBanner({
+  template,
+  title,
+  description,
+  overlaySrc,
+}: {
+  template: MarcafeHeroTemplate;
+  title: string;
+  description: string;
+  overlaySrc?: string;
+}) {
+  const imageLayers = [
+    {
+      src: template.left_image_src,
+      alt: template.left_image_alt,
+      x: template.left_x,
+      y: template.left_y,
+      width: template.left_width,
+      height: template.left_height,
+    },
+    {
+      src: template.right_image_src,
+      alt: template.right_image_alt,
+      x: template.right_x,
+      y: template.right_y,
+      width: template.right_width,
+      height: template.right_height,
+    },
+  ];
+
+  return (
+    <section
+      className="relative isolate overflow-hidden"
+      style={{
+        background: `linear-gradient(112deg, ${safeHeroColor(
+          template.background_start,
+          defaultMarcafeHeroTemplate.background_start
+        )}, ${safeHeroColor(
+          template.background_end,
+          defaultMarcafeHeroTemplate.background_end
+        )})`,
+      }}
+    >
+      {overlaySrc ? (
+        <div className="pointer-events-none absolute inset-0 opacity-20">
+          <Image
+            src={overlaySrc}
+            alt=""
+            fill
+            className="object-cover"
+            sizes="100vw"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#fff6ee]/65 via-[#fff6ee]/90 to-[#fff6ee]" />
+        </div>
+      ) : null}
+      <div className="pointer-events-none absolute -top-24 left-[-8%] size-[420px] rounded-full bg-white/40 blur-3xl" />
+      <div className="pointer-events-none absolute top-10 right-[-6%] size-[360px] rounded-full bg-[#c4a882]/20 blur-3xl" />
+      {!overlaySrc ? (
+        <div className="pointer-events-none absolute inset-0 hidden lg:block">
+          {imageLayers.map((item, index) =>
+            item.src ? (
+              <div
+                key={`${item.src}-${index}`}
+                className="absolute animate-fade-up"
+                style={{
+                  left: `${item.x}%`,
+                  top: `${item.y}%`,
+                  width: `${item.width}%`,
+                  height: `${item.height}%`,
+                  animationDelay: `${index * 180}ms`,
+                }}
+              >
+                <div className="relative h-full w-full animate-machine-float">
+                  <Image
+                    src={item.src}
+                    alt={item.alt}
+                    fill
+                    className="object-contain drop-shadow-[0_24px_40px_rgba(80,50,20,0.18)]"
+                    sizes="190px"
+                  />
+                </div>
+              </div>
+            ) : null
+          )}
+        </div>
+      ) : null}
+      <div className="relative mx-auto flex min-h-[240px] max-w-[1240px] flex-col justify-center px-5 py-10 md:min-h-[280px] md:px-8 md:py-12">
+        <p
+          className="animate-fade-up text-xs font-semibold tracking-[0.28em] uppercase"
+          style={{
+            color: safeHeroColor(
+              template.eyebrow_color,
+              defaultMarcafeHeroTemplate.eyebrow_color
+            ),
+          }}
+        >
+          {template.eyebrow}
+        </p>
+        <h1
+          key={title}
+          className="mt-3 max-w-[20ch] animate-fade-up font-serif text-4xl font-bold tracking-tight md:text-[3.25rem]"
+          style={{
+            color: safeHeroColor(
+              template.text_color,
+              defaultMarcafeHeroTemplate.text_color
+            ),
+          }}
+        >
+          {title}
+        </h1>
+        <p
+          className="mt-4 max-w-[52ch] animate-fade-up text-[15px] leading-7 [animation-delay:90ms]"
+          style={{
+            color: safeHeroColor(
+              template.text_color,
+              defaultMarcafeHeroTemplate.text_color
+            ),
+          }}
+        >
+          {description}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function normalizeCoffeeName(value: string) {
+  return value
     .replace(/^product-/i, "")
     .toLowerCase()
     .normalize("NFD")
@@ -44,104 +207,100 @@ function normalizeCoffeeFilename(filename: string) {
     .replace(/[^a-z0-9]/g, "");
 }
 
-function coffeeDisplayName(filename: string) {
-  return filename
-    .replace(imageExtensions, "")
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^marcafe\s+/i, "")
-    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+function canonicalCoffeeProductName(name: string) {
+  const normalized = normalizeCoffeeName(name).replace(/^marcafe/, "");
+  const aliases: Record<string, string> = {
+    caffedecaffeinato: "decaffeinato",
+    decaffeinated: "decaffeinato",
+    idillo: "idillio",
+    miscelaspeciale: "miscela",
+  };
+
+  return aliases[normalized] ?? normalized;
 }
 
 async function loadCoffeeProducts(): Promise<CoffeeProduct[]> {
-  const bucket = createClient().storage.from(coffeeBucket);
+  const supabase = createClient();
+  const rows: CoffeeProductRow[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from("products")
+      .select("id, name, slug, category, description, image_src, coffee_category, brews, brands(name, slug)")
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
 
-  async function listDirectory(path: string) {
-    const entries = [];
-    const limit = 1000;
-
-    for (let offset = 0; ; offset += limit) {
-      const { data, error } = await bucket.list(path, {
-        limit,
-        offset,
-        sortBy: { column: "name", order: "asc" },
-      });
-
-      if (error) throw error;
-      entries.push(...(data ?? []));
-      if (!data || data.length < limit) break;
-    }
-
-    return entries;
+    if (error) throw error;
+    rows.push(...((data ?? []) as CoffeeProductRow[]));
+    if (!data || data.length < pageSize) break;
   }
 
-  async function walk(path: string): Promise<CoffeeProduct[]> {
-    const entries = await listDirectory(path);
-    const products: CoffeeProduct[] = [];
+  const uniqueProducts = new Map<
+    string,
+    { product: CoffeeProduct; priority: number }
+  >();
 
-    for (const entry of entries) {
-      const entryPath = path ? `${path}/${entry.name}` : entry.name;
-      if (entry.id === null) {
-        products.push(...(await walk(entryPath)));
-        continue;
-      }
+  for (const row of rows) {
+    const productBrand = Array.isArray(row.brands) ? row.brands[0] : row.brands;
+    const linkedToMarcafe =
+      productBrand &&
+      (normalizeCoffeeName(productBrand.slug) === "marcafe" ||
+        normalizeCoffeeName(productBrand.name) === "marcafe");
+    const legacyMarcafeCoffee =
+      !productBrand &&
+      row.category === "coffee" &&
+      normalizeCoffeeName(`${row.name} ${row.slug} ${row.image_src ?? ""}`).includes(
+        "marcafe"
+      );
 
-      if (!imageExtensions.test(entry.name)) continue;
-
-      const normalizedName = normalizeCoffeeFilename(entry.name);
-      if (normalizedName === "marcafebabyfrog") continue;
-
-      const knownProduct = coffeeProducts.find((item) => {
-        const productName = normalizeCoffeeFilename(item.name);
-        const productFilename = normalizeCoffeeFilename(
-          item.src.split("/").at(-1) ?? ""
-        );
-        return (
-          normalizedName === productName ||
-          normalizedName.endsWith(productName) ||
-          normalizedName === productFilename ||
-          normalizedName.endsWith(productFilename) ||
-          (productName === "caffedecaffeinato" &&
-            normalizedName.includes("decaf"))
-        );
-      });
-      const isPods =
-        knownProduct?.category === "pods" ||
-        /pod|capsule|cialde|decaf/i.test(`${entryPath} ${entry.name}`);
-
-      products.push({
-        name: knownProduct?.name ?? coffeeDisplayName(entry.name),
-        brand: knownProduct?.brand ?? "Marcafé",
-        category: isPods ? "pods" : "beans",
-        detail: knownProduct?.detail,
-        brews: knownProduct?.brews ?? [],
-        src: bucket.getPublicUrl(entryPath).data.publicUrl,
-      });
+    if (!linkedToMarcafe && !legacyMarcafeCoffee) {
+      continue;
     }
 
-    return products;
+    const normalizedName = normalizeCoffeeName(`${row.slug} ${row.name}`);
+    const knownProduct = coffeeProducts.find((item) => {
+      const productName = normalizeCoffeeName(item.name);
+      return normalizedName.includes(productName);
+    });
+    const coffeeCategory = row.coffee_category?.toLowerCase();
+    const category =
+      coffeeCategory === "pods" || coffeeCategory === "beans"
+        ? coffeeCategory
+        : knownProduct?.category ??
+          (/pod|capsule|cialde|decaf/i.test(`${row.slug} ${row.name}`)
+            ? "pods"
+            : "beans");
+
+    const product: CoffeeProduct = {
+      id: row.id,
+      name: row.name,
+      brand: productBrand?.name ?? "Marcafé",
+      category,
+      detail: row.description?.trim() || knownProduct?.detail,
+      brews: row.brews ?? knownProduct?.brews ?? [],
+      src:
+        row.image_src ||
+        knownProduct?.src ||
+        (category === "pods"
+          ? "/images/marcafe-pods.png"
+          : "/images/marcafe-roasted-beans.png"),
+    };
+    const key = `${category}:${canonicalCoffeeProductName(row.name)}`;
+    const priority =
+      Number(Boolean(row.coffee_category)) +
+      Number(!normalizeCoffeeName(row.name).startsWith("marcafe"));
+    const current = uniqueProducts.get(key);
+
+    if (!current || priority > current.priority) {
+      uniqueProducts.set(key, { product, priority });
+    }
   }
 
-  return (await walk("")).sort((a, b) => a.name.localeCompare(b.name));
+  return [...uniqueProducts.values()]
+    .map(({ product }) => product)
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
-
-const heroCoffees = [
-  {
-    src: "/images/hero-coffee-classico.png",
-    alt: "Caffè Bellini Espresso Grande",
-    className: catalogHeroFloatRight,
-    delay: "0ms",
-    local: true,
-  },
-  {
-    src: "/images/hero-coffee-idillio.png",
-    alt: "Marcafé Idillio roasted coffee beans",
-    className: catalogHeroFloatLeft,
-    delay: "180ms",
-    local: true,
-  },
-] as const;
 
 export function CoffeePage({
   category,
@@ -152,12 +311,97 @@ export function CoffeePage({
 }) {
   const [sort, setSort] = useState<SortKey>("default");
   const [products, setProducts] = useState<CoffeeProduct[]>([]);
+  const [categoryCards, setCategoryCards] =
+    useState<CoffeePageCard[]>(defaultCoffeeCards);
+  const [shopHeading, setShopHeading] = useState(coffeeCatalogCopy.shopHeading);
+  const [shopCaption, setShopCaption] = useState(coffeeCatalogCopy.shopCaption);
+  const [heroTemplate, setHeroTemplate] = useState(defaultMarcafeHeroTemplate);
+  const [coffeeContentError, setCoffeeContentError] = useState(false);
+  const [heroContentError, setHeroContentError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const activeCategory = category === "beans" || category === "pods" ? category : undefined;
-  const activeShop = coffeeCategories.find((item) => item.slug === activeCategory);
+  const activeShop = categoryCards.find((item) => item.slug === activeCategory);
   const tabCopy = activeCategory ? coffeeTabCopy[activeCategory] : undefined;
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCoffeePageContent() {
+      try {
+        const supabase = createClient();
+        const [settingsResult, cardsResult] = await Promise.all([
+          supabase
+            .from("marcafe_page_settings")
+            .select("shop_heading, shop_caption")
+            .eq("id", "coffee")
+            .maybeSingle(),
+          supabase
+            .from("marcafe_page_cards")
+            .select("id, slug, title, caption, image_src, image_alt, overlay, sort_order")
+            .eq("enabled", true)
+            .order("sort_order", { ascending: true })
+            .order("slug", { ascending: true }),
+        ]);
+
+        if (settingsResult.error) throw settingsResult.error;
+        if (cardsResult.error) throw cardsResult.error;
+        if (!active) return;
+
+        if (settingsResult.data) {
+          setShopHeading(settingsResult.data.shop_heading);
+          setShopCaption(settingsResult.data.shop_caption);
+        }
+        setCategoryCards((cardsResult.data ?? []) as CoffeePageCard[]);
+        setCoffeeContentError(false);
+      } catch (error) {
+        console.error("Unable to load Marcafé page cards from the database.", error);
+        if (active) setCoffeeContentError(true);
+      }
+    }
+
+    void loadCoffeePageContent();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadHeroTemplate() {
+      try {
+        const { data, error } = await createClient()
+          .from("marcafe_hero_templates")
+          .select("*")
+          .eq("is_active", true)
+          .maybeSingle();
+
+        if (error) throw error;
+        if (!active) return;
+        setHeroTemplate(
+          data
+            ? normalizeMarcafeHeroTemplate(
+                data as Partial<MarcafeHeroTemplate>
+              )
+            : defaultMarcafeHeroTemplate
+        );
+        setHeroContentError(false);
+      } catch (error) {
+        console.error("Unable to load the active Marcafé hero template.", error);
+        if (active) {
+          setHeroTemplate(defaultMarcafeHeroTemplate);
+          setHeroContentError(true);
+        }
+      }
+    }
+
+    void loadHeroTemplate();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -169,7 +413,7 @@ export function CoffeePage({
         const loadedProducts = await loadCoffeeProducts();
         if (active) setProducts(loadedProducts);
       } catch (error) {
-        console.error(`Unable to load coffee products from the ${coffeeBucket} bucket.`, error);
+        console.error("Unable to load Marcafé products from the products table.", error);
         if (active) setLoadError(true);
       } finally {
         if (active) setIsLoading(false);
@@ -202,24 +446,35 @@ export function CoffeePage({
 
   return (
     <main className="flex-1 overflow-hidden bg-[#fff6ee]">
-      <CollectionBanner
+      <CoffeeHeroBanner
+        template={heroTemplate}
         title={title}
         description={tabCopy?.description ?? coffeeCatalogCopy.description}
-        floats={heroCoffees}
-        overlaySrc={activeShop?.src}
+        overlaySrc={activeShop?.image_src}
       />
+      {heroContentError ? (
+        <p role="status" className="mx-auto max-w-[1240px] px-5 pt-2 text-xs text-amber-800 md:px-8">
+          Showing the default Coffee hero because saved template content is temporarily unavailable.
+        </p>
+      ) : null}
 
       <section className="relative mx-auto max-w-[1240px] px-5 md:px-8">
         <div className="animate-scale-in rounded-[28px] bg-[#fff9f2] px-4 py-8 shadow-[0_18px_40px_rgba(80,50,20,0.08)] ring-1 ring-[#eadfce] md:px-10 md:py-10 [animation-delay:140ms]">
           <h2 className="animate-fade-up text-center font-serif text-2xl font-bold text-[#d0122d] md:text-[1.85rem] [animation-delay:200ms]">
-            {coffeeCatalogCopy.shopHeading}
+            {shopHeading}
           </h2>
           <p className="mt-2 animate-fade-up text-center text-sm text-zinc-500 [animation-delay:260ms]">
-            {coffeeCatalogCopy.shopCaption}
+            {shopCaption}
           </p>
 
+          {coffeeContentError ? (
+            <p role="status" className="mt-3 text-center text-xs text-amber-800">
+              Showing default Coffee page cards because saved content is temporarily unavailable.
+            </p>
+          ) : null}
+
           <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
-            {coffeeCategories.map((item, index) => (
+            {categoryCards.map((item, index) => (
               <Link
                 key={item.slug}
                 href={activeCategory === item.slug ? "/coffee" : `/coffee?category=${item.slug}`}
@@ -227,8 +482,8 @@ export function CoffeePage({
                 style={{ animationDelay: `${320 + index * 80}ms` }}
               >
                 <Image
-                  src={item.src}
-                  alt={item.title}
+                  src={item.image_src}
+                  alt={item.image_alt || item.title}
                   fill
                   className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                   sizes="(min-width: 768px) 50vw, 100vw"
@@ -237,11 +492,13 @@ export function CoffeePage({
                 <div
                   className={cn(
                     "absolute inset-x-0 bottom-0 p-6 md:p-8",
-                    item.overlay === "orange" ? "text-[#d0122d]" : "text-white"
+                    item.overlay === "accent" ? "text-[#d0122d]" : "text-white"
                   )}
                 >
                   <h3 className="text-3xl font-bold tracking-tight md:text-4xl">{item.title}</h3>
-                  <p className="mt-2 text-sm opacity-90">{item.caption}</p>
+                  {item.caption ? (
+                    <p className="mt-2 text-sm opacity-90">{item.caption}</p>
+                  ) : null}
                 </div>
               </Link>
             ))}
@@ -284,12 +541,12 @@ export function CoffeePage({
         {isLoading ? (
           <div className="mt-8 flex min-h-[220px] items-center justify-center gap-2 rounded-2xl border border-[#eadfce] bg-white/70 text-sm text-zinc-500">
             <LoaderCircle className="size-4 animate-spin" />
-            Loading products from the Marcafe bucket…
+            Loading products from the products table…
           </div>
         ) : loadError ? (
           <div className="mt-8 flex min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border border-[#eadfce] bg-white/70 text-center">
             <p className="text-sm text-zinc-500">
-              Marcafé products could not be loaded from the product library.
+              Marcafé products could not be loaded from the products table.
             </p>
             <button
               type="button"
@@ -306,7 +563,7 @@ export function CoffeePage({
             <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
               {items.map((item, index) => (
                 <CatalogProductCard
-                  key={`${item.category}-${item.name}`}
+                  key={item.id}
                   name={item.name}
                   src={item.src}
                   brand={item.brand}

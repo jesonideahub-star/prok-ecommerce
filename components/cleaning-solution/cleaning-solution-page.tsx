@@ -1,76 +1,74 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/media-image";
 import Link from "next/link";
 import { ArrowRight, LoaderCircle, RotateCcw } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
-
-const cleaningBucket = "Puly_Caff";
-const imageExtensions = /\.(avif|gif|jpe?g|png|webp)$/i;
+import { PageHeroTemplate } from "@/components/site/page-hero-template";
 
 type CleaningCategory = "machine" | "grinder" | "milk" | "accessories";
 
 type CleaningProduct = {
+  id: string;
   name: string;
   brand: string;
   category: CleaningCategory;
   detail: string;
-  src: string;
+  src: string | null;
+};
+
+type ProductRow = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  image_src: string | null;
 };
 
 const productDetails: {
   match: string;
-  name: string;
   category: CleaningCategory;
   detail: string;
 }[] = [
   {
     match: "grindcryst",
-    name: "pulyGRIND Crystals 405g",
     category: "grinder",
     detail: "Coffee grinder cleaner",
   },
   {
     match: "igienic",
-    name: "Verde Bar Igienic 1000mL",
     category: "machine",
     detail: "Cleans and hygienizes",
   },
   {
     match: "milkcapucino",
-    name: "pulyMILK Capucino Liquid",
     category: "milk",
     detail: "Milk frother cleaner",
   },
   {
     match: "calcinet",
-    name: "Calcinet Scale Remover",
     category: "machine",
     detail: "Boilers and heat exchangers",
   },
   {
     match: "kitbox",
-    name: "Puly Caff Cleaning Kit Box",
     category: "accessories",
     detail: "Coffee cleaning essentials kit",
   },
   {
     match: "powdernsf",
-    name: "pulyCAFF Plus NSF 900g",
     category: "machine",
     detail: "Coffee machine cleaner",
   },
   {
     match: "powder370",
-    name: "pulyCAFF Plus Powder 370g",
     category: "machine",
     detail: "Coffee machine cleaner",
   },
   {
     match: "brush",
-    name: "Puly Caff Spazzolino Brush",
     category: "accessories",
     detail: "Coffee machine cleaning brush",
   },
@@ -83,69 +81,64 @@ const heroProductClasses = [
   "bottom-0 right-[1%] h-[86%] w-[24%]",
 ] as const;
 
-function normalizeFilename(filename: string) {
-  return filename
-    .replace(imageExtensions, "")
+function normalizeProductName(value: string) {
+  return value
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]/g, "");
 }
 
-function fallbackProductName(filename: string) {
-  return filename
-    .replace(imageExtensions, "")
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 async function loadCleaningProducts(): Promise<CleaningProduct[]> {
   const supabase = createClient();
-  const bucket = supabase.storage.from(cleaningBucket);
-  const entries = [];
-  const limit = 1000;
+  const { data: brand, error: brandError } = await supabase
+    .from("brands")
+    .select("id")
+    .eq("slug", "puly-caff")
+    .eq("status", "published")
+    .maybeSingle();
 
-  for (let offset = 0; ; offset += limit) {
-    const { data, error } = await bucket.list("", {
-      limit,
-      offset,
-      sortBy: { column: "name", order: "asc" },
-    });
+  if (brandError) throw brandError;
+  if (!brand) return [];
+
+  const rows: ProductRow[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from("products")
+      .select("id, name, slug, description, image_src")
+      .eq("brand_id", brand.id)
+      .eq("status", "published")
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
 
     if (error) throw error;
-    entries.push(...(data ?? []));
-    if (!data || data.length < limit) break;
+    rows.push(...((data ?? []) as ProductRow[]));
+    if (!data || data.length < pageSize) break;
   }
 
-  return entries
-    .filter((entry) => entry.id !== null && imageExtensions.test(entry.name))
-    .map((entry) => {
-      const normalizedName = normalizeFilename(entry.name);
-      const details = productDetails.find((product) =>
-        normalizedName.includes(product.match)
-      );
+  return rows.map((product) => {
+    const normalizedName = normalizeProductName(`${product.slug} ${product.name}`);
+    const details = productDetails.find((detail) =>
+      normalizedName.includes(detail.match)
+    );
 
-      return {
-        name: details?.name ?? fallbackProductName(entry.name),
-        brand: "Puly Caff Product",
-        category: details?.category ?? "machine",
-        detail: details?.detail ?? "Professional cleaning solution",
-        src: bucket.getPublicUrl(entry.name).data.publicUrl,
-      };
-    });
+    return {
+      id: product.id,
+      name: product.name,
+      brand: "Puly Caff Product",
+      category: details?.category ?? "machine",
+      detail:
+        product.description?.trim() ||
+        details?.detail ||
+        "Professional cleaning solution",
+      src: product.image_src,
+    };
+  });
 }
 
-const productCategories = [
-  { label: "All Products", value: "all" },
-  { label: "Machine Care", value: "machine" },
-  { label: "Grinder Care", value: "grinder" },
-  { label: "Milk System", value: "milk" },
-  { label: "Accessories", value: "accessories" },
-] as const;
-
 export function CleaningSolutionPage() {
-  const [activeCategory, setActiveCategory] = useState("all");
   const [cleaningProducts, setCleaningProducts] = useState<CleaningProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -161,7 +154,7 @@ export function CleaningSolutionPage() {
         const products = await loadCleaningProducts();
         if (active) setCleaningProducts(products);
       } catch (error) {
-        console.error(`Unable to load cleaning products from the ${cleaningBucket} bucket.`, error);
+        console.error("Unable to load Puly Caff products from the products table.", error);
         if (active) setLoadError(true);
       } finally {
         if (active) setIsLoading(false);
@@ -174,17 +167,16 @@ export function CleaningSolutionPage() {
     };
   }, [reloadKey]);
 
-  const visibleProducts = cleaningProducts.filter((product) => {
-    if (activeCategory === "all") return true;
-    return product.category === activeCategory;
-  });
   const heroProducts = [
     cleaningProducts.find((product) => product.category === "grinder"),
     cleaningProducts.find((product) => product.name.toLowerCase().includes("igienic")),
     cleaningProducts.find((product) => product.category === "milk"),
     cleaningProducts.find((product) => product.name.toLowerCase().includes("nsf")),
   ]
-    .filter((product): product is CleaningProduct => Boolean(product))
+    .filter(
+      (product): product is CleaningProduct & { src: string } =>
+        Boolean(product?.src)
+    )
     .map((product, index) => ({
       ...product,
       className: heroProductClasses[index],
@@ -192,6 +184,7 @@ export function CleaningSolutionPage() {
 
   return (
     <main className="flex-1 overflow-hidden bg-[#fff5f6] text-[#292226]">
+      <PageHeroTemplate pageSlug="cleaning-solution" fallback={
       <section className="relative isolate min-h-[420px] overflow-hidden bg-[linear-gradient(112deg,#fff1f3_0%,#ffe8ec_52%,#f8c5ce_100%)] md:min-h-[286px]">
         <div className="absolute inset-y-0 right-0 -z-20 hidden w-[57%] overflow-hidden md:block">
           <Image
@@ -251,39 +244,15 @@ export function CleaningSolutionPage() {
           </div>
         </div>
       </section>
+      } />
 
       <section
         id="cleaning-products"
         className="mx-auto max-w-[1440px] px-4 pb-5 pt-4 sm:px-6 md:px-8"
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="shrink-0 font-serif text-[27px] leading-tight font-bold tracking-tight text-[#7d1822] sm:text-[29px]">
-            Our Cleaning Products
-          </h2>
-          <div
-            aria-label="Filter cleaning products"
-            className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {productCategories.map((category) => {
-              const isActive = activeCategory === category.value;
-              return (
-                <button
-                  key={category.value}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => setActiveCategory(category.value)}
-                  className={`shrink-0 rounded-full px-3 py-2 text-[11px] font-medium transition-colors sm:px-3.5 sm:text-xs ${
-                    isActive
-                      ? "bg-[#e50925] text-white shadow-[0_4px_12px_rgba(215,25,45,.18)]"
-                      : "text-[#342b2d] hover:bg-[#f9e1e5]"
-                  }`}
-                >
-                  {category.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <h2 className="font-serif text-[27px] leading-tight font-bold tracking-tight text-[#7d1822] sm:text-[29px]">
+          All Puly Caff Products
+        </h2>
 
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {isLoading ? (
@@ -294,7 +263,7 @@ export function CleaningSolutionPage() {
           ) : loadError ? (
             <div className="col-span-full flex min-h-[220px] flex-col items-center justify-center gap-3 rounded-[17px] border border-[#f4dce0] bg-white/70 text-center">
               <p className="text-sm text-[#797176]">
-                Cleaning products could not be loaded from the product library.
+                Puly Caff products could not be loaded from the products table.
               </p>
               <button
                 type="button"
@@ -305,21 +274,27 @@ export function CleaningSolutionPage() {
                 Try again
               </button>
             </div>
-          ) : visibleProducts.length ? (
-            visibleProducts.map((product) => (
+          ) : cleaningProducts.length ? (
+            cleaningProducts.map((product) => (
               <article
-                key={product.src}
+                key={product.id}
                 className="group flex h-[254px] min-w-0 flex-col overflow-hidden rounded-[17px] border border-[#f4dce0] bg-white/80 shadow-[0_4px_12px_rgba(90,28,38,.06)] transition-all hover:-translate-y-1 hover:shadow-[0_12px_24px_rgba(90,28,38,.12)]"
               >
                 <div className="relative h-[166px] shrink-0 bg-[linear-gradient(145deg,#fffafa,#fff1f3)]">
-                  <Image
-                    src={product.src}
-                    alt={product.name}
-                    fill
-                    loading="eager"
-                    sizes="(min-width: 1280px) 18vw, (min-width: 1024px) 24vw, (min-width: 640px) 32vw, 46vw"
-                    className="object-contain px-7 py-2 transition-transform duration-500 group-hover:scale-105"
-                  />
+                  {product.src ? (
+                    <Image
+                      src={product.src}
+                      alt={product.name}
+                      fill
+                      loading="eager"
+                      sizes="(min-width: 1280px) 18vw, (min-width: 1024px) 24vw, (min-width: 640px) 32vw, 46vw"
+                      className="object-contain px-7 py-2 transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center px-4 text-center text-sm text-[#797176]">
+                      {product.name}
+                    </div>
+                  )}
                 </div>
                 <div className="relative flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2.5">
                   <p className="text-[9px] font-bold tracking-[0.11em] text-[#d7192d] uppercase">
@@ -342,9 +317,7 @@ export function CleaningSolutionPage() {
             ))
           ) : (
             <p className="col-span-full flex min-h-[220px] items-center justify-center rounded-xl border border-[#f4dce0] bg-white/80 px-5 py-8 text-sm text-[#797176]">
-              {cleaningProducts.length
-                ? "No products are available in this category yet."
-                : "No product images were found in the Puly Caff bucket."}
+              No published Puly Caff products were found in the products table.
             </p>
           )}
         </div>

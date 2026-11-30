@@ -18,6 +18,7 @@ import {
   flavourTabCopy,
 } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { PageHeroTemplate } from "@/components/site/page-hero-template";
 
 type SortKey = "default" | "az" | "za";
 type FlavourTab = (typeof flavourCategories)[number]["slug"];
@@ -85,6 +86,7 @@ export function FlavoursPage({ tab }: { tab?: string }) {
 
   return (
     <main className="flex-1 overflow-hidden bg-[#fff5f6] text-[#292226]">
+      <PageHeroTemplate pageSlug="flavours" fallback={
       <section className="relative isolate min-h-[205px] overflow-hidden border-y border-[#f5b5c0] bg-[linear-gradient(108deg,#fff7f8_0%,#ffe4e9_53%,#f8bcc8_100%)] sm:min-h-[220px]">
         <div className="absolute inset-0 -z-10 overflow-hidden">
           <div className="absolute -left-[10%] top-[-310px] size-[610px] rounded-full border-[26px] border-white/60" />
@@ -133,6 +135,7 @@ export function FlavoursPage({ tab }: { tab?: string }) {
           </div>
         </div>
       </section>
+      } />
 
       <section id="our-flavours" className="mx-auto max-w-[1440px] px-4 pt-2 sm:px-6">
         <div className="flex items-center justify-center gap-3">

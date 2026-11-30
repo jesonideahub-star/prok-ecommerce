@@ -8,6 +8,7 @@ import { CalendarDays, ChevronDown } from "lucide-react";
 import { isPublished } from "@/lib/cms/public";
 import { createClient } from "@/lib/supabase/client";
 import { withSupabaseFallback } from "@/lib/supabase/safe";
+import { PageHeroTemplate } from "@/components/site/page-hero-template";
 import {
   fallbackNewsEvents,
   fallbackNewsOnly,
@@ -102,6 +103,7 @@ export function NewsEventsPage() {
 
   return (
     <main className="flex-1 overflow-hidden bg-[#fff6f6]">
+      <PageHeroTemplate pageSlug="news-events" fallback={
       <section className="relative isolate h-[240px] overflow-hidden border-y border-[#ed8c99] bg-[#ffe8eb] sm:h-[320px] lg:h-[380px]">
         <Image
           src="/images/news-events-hero.png"
@@ -114,8 +116,9 @@ export function NewsEventsPage() {
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(255,247,247,.28),transparent_58%)]" />
         <h1 className="sr-only">News &amp; Events</h1>
       </section>
+      } />
 
-      <section className="relative isolate min-h-[300px] overflow-hidden px-4 pt-4 pb-6 sm:px-6 sm:pt-5 lg:px-8">
+      <section id="news" className="relative isolate min-h-[300px] overflow-hidden px-4 pt-4 pb-6 sm:px-6 sm:pt-5 lg:px-8">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_0%,#fffdfd_0%,#fff6f6_70%,#ffe8ea_100%)]" />
         <div className="mx-auto max-w-[1280px]">
           {visible.length ? (

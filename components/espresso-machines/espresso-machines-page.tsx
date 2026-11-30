@@ -20,6 +20,7 @@ import {
   espressoUseLabels,
 } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { PageHeroTemplate } from "@/components/site/page-hero-template";
 
 type SortKey = "default" | "az" | "za";
 type ViewMode = "grid" | "list";
@@ -467,6 +468,7 @@ export function EspressoMachinesPage({
 
   return (
     <main className="flex-1 overflow-hidden bg-[#FFF3F4] text-[#30231e]">
+      <PageHeroTemplate pageSlug="espresso-machines" fallback={
       <section className="relative isolate h-[300px] overflow-hidden border-b border-[#f4b7c0] bg-[#FCE4E7] sm:h-[340px] lg:h-[380px]">
         <Image
           src="/images/espresso-machines-hero-modern.png"
@@ -498,6 +500,7 @@ export function EspressoMachinesPage({
           </div>
         </div>
       </section>
+      } />
 
       <section className="relative mx-auto max-w-[1440px] px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
         <div className="rounded-[26px] border border-[#f8d5d9] bg-[linear-gradient(115deg,#fff_0%,#FFF3F4_50%,#FCE4E7_100%)] px-4 py-4 shadow-[0_8px_24px_rgba(215,25,45,.06)] sm:px-7 sm:py-5">

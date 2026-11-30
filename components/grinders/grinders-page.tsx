@@ -18,15 +18,16 @@ import {
   brandSlug,
   grinderShopUses,
   grinderUseLabels,
+  grinders as grinderCatalog,
 } from "@/lib/site";
 import {
-  grinderBucket,
   grinderDetail,
   grinderProductSlug,
   loadGrinders,
   type GrinderProduct,
 } from "@/lib/grinders";
 import { cn } from "@/lib/utils";
+import { PageHeroTemplate } from "@/components/site/page-hero-template";
 
 type SortKey = "default" | "az" | "za";
 type SeriesKey = "default" | "mignon" | "commercial";
@@ -37,6 +38,8 @@ const grinderTypes: { label: string; value: GrinderType }[] = [
   { label: "Traditional", value: "traditional" },
   { label: "Automatic", value: "automatic" },
 ];
+
+const featuredGrinders = grinderCatalog.slice(0, 5);
 
 function hrefForUse(slug: string) {
   return `/grinders?use=${slug}`;
@@ -73,7 +76,7 @@ export function GrindersPage({
         const products = await loadGrinders();
         if (active) setGrinderProducts(products);
       } catch (error) {
-        console.error(`Unable to load grinders from the ${grinderBucket} bucket.`, error);
+        console.error("Unable to load grinder products from the catalog.", error);
         if (active) setLoadError(true);
       } finally {
         if (active) setIsLoading(false);
@@ -138,63 +141,102 @@ export function GrindersPage({
 
   return (
     <main className="flex-1 bg-[#fff6f7] text-[#292226]">
-      <section className="relative isolate min-h-[250px] overflow-hidden bg-[linear-gradient(112deg,#fff1f3_0%,#ffe8ec_50%,#f8c5ce_100%)] md:min-h-[212px]">
-        <div className="absolute inset-0 -z-10 overflow-hidden">
-          <div className="absolute -left-[8%] top-[-290px] size-[650px] rounded-full border-[34px] border-white/45" />
-          <div className="absolute left-[22%] top-[-330px] size-[700px] rounded-full border-[22px] border-[#f4a8b5]/25" />
-          <div className="absolute right-[-8%] bottom-[-260px] size-[560px] rounded-full border-[30px] border-white/45" />
-          <div className="absolute inset-x-0 bottom-0 h-12 bg-[linear-gradient(175deg,transparent_0_30%,rgba(226,24,54,.12)_31%_43%,transparent_44%)]" />
-        </div>
-        <div className="absolute right-[4%] bottom-6 hidden -rotate-6 text-right font-serif text-[32px] leading-[.94] text-[#641b24] italic lg:block">
-          Perfect Coffee.
-          <br />
-          Everywhere.
-          <span className="ml-auto mt-2 block h-[3px] w-32 rotate-[-12deg] rounded-full bg-[#ed1836]" />
-        </div>
-        <div className="relative mx-auto flex max-w-[1440px] flex-col items-center px-4 pb-4 pt-3 text-center sm:px-6 md:pb-3">
-          <h1 className="font-serif text-[30px] leading-tight font-bold text-[#d7192d] sm:text-[34px]">
-            Shop Grinders
-          </h1>
-          <p className="mt-0.5 text-[14px] text-[#5d5154] sm:text-[15px]">
-            Choose where the grinder will live
-          </p>
-          <div className="mt-3 grid w-full max-w-[660px] grid-cols-5 gap-1 sm:gap-5">
-            {grinderShopUses.map((item) => {
-              const active = use === item.slug;
-              return (
-                <Link
-                  key={item.slug}
-                  href={active ? "/grinders" : hrefForUse(item.slug)}
-                  className="group flex min-w-0 flex-col items-center gap-1.5"
-                >
-                  <span
-                    className={cn(
-                      "relative size-[62px] overflow-hidden rounded-full border-[3px] border-white shadow-[0_4px_10px_rgba(81,31,37,.2)] transition-transform group-hover:scale-105 sm:size-[82px] md:size-[88px]",
-                      active && "ring-2 ring-[#df1832] ring-offset-2"
-                    )}
-                  >
-                    <Image
-                      src={item.src}
-                      alt={item.label}
-                      fill
-                      sizes="88px"
-                      className="object-cover"
-                    />
-                  </span>
-                  <span className="text-[11px] leading-tight font-semibold text-[#d7192d] sm:text-[13px]">
-                    {item.label}
-                  </span>
-                </Link>
-              );
-            })}
+      <PageHeroTemplate pageSlug="grinders" fallback={
+        <section className="relative isolate min-h-[205px] overflow-hidden border-y border-[#f5b5c0] bg-[linear-gradient(108deg,#fff7f8_0%,#ffe4e9_53%,#f8bcc8_100%)] sm:min-h-[220px]">
+          <div className="absolute inset-0 -z-10 overflow-hidden">
+            <div className="absolute -left-[10%] top-[-310px] size-[610px] rounded-full border-[26px] border-white/60" />
+            <div className="absolute left-[27%] top-[-340px] size-[670px] rounded-full border-[22px] border-[#f5a1b0]/30" />
+            <div className="absolute right-[-8%] bottom-[-290px] size-[580px] rounded-full border-[30px] border-white/60" />
+            <div className="absolute inset-x-0 bottom-0 h-12 bg-[linear-gradient(174deg,transparent_0_30%,rgba(228,24,52,.16)_31%_43%,transparent_44%)]" />
           </div>
+          <div className="relative mx-auto flex min-h-[205px] max-w-[1440px] items-center px-5 py-5 sm:min-h-[220px] sm:px-8">
+            <div className="relative z-10 max-w-[58%] sm:max-w-[48%]">
+              <p className="text-[10px] font-bold tracking-[0.16em] text-[#dc182e] uppercase sm:text-[12px]">
+                Coffee Grinders
+              </p>
+              <h1 className="mt-1 font-serif text-[32px] leading-[.98] font-bold text-[#4c2228] sm:text-[48px]">
+                Grinders.
+              </h1>
+              <p className="mt-1 font-serif text-[18px] leading-tight font-bold text-[#df1832] italic sm:text-[27px]">
+                Perfect Coffee. Everywhere.
+              </p>
+              <p className="mt-2 max-w-[370px] text-[10px] leading-snug text-[#4d4144] sm:text-[12px]">
+                Explore professional grinders built for consistent results at cafés, restaurants, offices, and home.
+              </p>
+              <a
+                href="#grinder-products"
+                className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#e50925] px-4 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-[#bd1024] sm:text-[11px]"
+              >
+                Explore Our Grinders
+                <ArrowRight className="size-3" />
+              </a>
+            </div>
+            <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[55%] items-end justify-center gap-[1%] overflow-hidden sm:flex md:w-[53%]">
+              {featuredGrinders.map((item, index) => (
+                <span
+                  key={item.src}
+                  className="relative h-[70%] min-w-0 flex-1 sm:h-[82%]"
+                  style={{ transform: `translateY(${index % 2 ? 3 : 0}px)` }}
+                >
+                  <Image
+                    src={item.src}
+                    alt={`${item.name} grinder`}
+                    fill
+                    sizes="(min-width: 768px) 10vw, 14vw"
+                    className="object-contain object-bottom drop-shadow-[0_8px_8px_rgba(74,27,30,.14)]"
+                  />
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+      } />
+
+      <section id="grinder-uses" className="mx-auto max-w-[1440px] px-4 pt-2 sm:px-6">
+        <div className="flex items-center justify-center gap-3">
+          <span className="h-px flex-1 bg-[#f3a5b0]" />
+          <h2 className="font-serif text-[20px] font-bold text-[#4c2228] sm:text-[24px]">
+            Shop Grinders
+          </h2>
+          <span className="h-px flex-1 bg-[#f3a5b0]" />
+        </div>
+        <div className="mx-auto mt-2 flex max-w-[1120px] flex-wrap justify-center gap-3 sm:gap-8">
+          {grinderShopUses.map((item) => {
+            const active = use === item.slug;
+            return (
+              <Link
+                key={item.slug}
+                href={active ? "/grinders" : hrefForUse(item.slug)}
+                aria-current={active ? "page" : undefined}
+                className="group flex w-[92px] min-w-0 flex-col items-center gap-2 py-2 sm:w-[132px] sm:gap-3 lg:w-[160px]"
+              >
+                <span
+                  className={cn(
+                    "relative size-[92px] overflow-hidden rounded-full border border-[#dedede] bg-white shadow-[0_3px_10px_rgba(81,31,37,.12)] transition-transform group-hover:scale-105 sm:size-[132px] lg:size-[160px]",
+                    active && "ring-2 ring-[#b34d20] ring-offset-2"
+                  )}
+                >
+                  <Image
+                    src={item.src}
+                    alt={item.label}
+                    fill
+                    sizes="(min-width: 1024px) 160px, (min-width: 640px) 132px, 92px"
+                    className="object-cover"
+                  />
+                </span>
+                <span className="text-[16px] font-semibold text-[#ad4c20] sm:text-[20px]">
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
-      <section className="border-y border-[#f2d5da] bg-[linear-gradient(115deg,#fff7f8,#fff0f2)]">
-        <div className="mx-auto grid max-w-[1440px] gap-3 px-4 py-4 sm:px-6 lg:grid-cols-[170px_minmax(0,1fr)] lg:gap-3">
-          <aside className="h-fit rounded-[14px] border border-[#f1cbd2] bg-[linear-gradient(145deg,#fff1f3,#ffe6eb)] p-3 shadow-[0_4px_12px_rgba(112,29,42,.06)]">
-            <h2 className="font-serif text-[16px] font-bold text-[#641b24]">
+      <section id="grinder-products" className="mx-auto max-w-[1440px] px-3 pb-3 pt-1 sm:px-5">
+        <div className="grid gap-2 lg:grid-cols-[152px_minmax(0,1fr)]">
+          <aside className="h-fit rounded-[12px] border border-[#f3cbd1] bg-[linear-gradient(145deg,#fff0f2,#ffe6ea)] p-3 shadow-[0_4px_12px_rgba(112,29,42,.05)]">
+            <h2 className="text-[12px] font-bold text-[#4c3035]">
               Filter Products
             </h2>
             <div className="my-2 h-px bg-[#e7a9b4]" />
@@ -261,7 +303,7 @@ export function GrindersPage({
                 setSort("default");
                 router.push("/grinders");
               }}
-              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#e50925] px-2 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#bd1024]"
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#e50925] px-2 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-[#bd1024]"
             >
               <RotateCcw className="size-3" />
               Reset Filters
@@ -269,8 +311,8 @@ export function GrindersPage({
           </aside>
 
           <div className="min-w-0">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-              <p className="text-[12px] text-[#51484b]">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 px-1">
+              <p className="text-[10px] text-[#51484b] sm:text-[11px]">
                 {isLoading
                   ? "Loading grinders…"
                   : items.length
@@ -279,7 +321,7 @@ export function GrindersPage({
                 {useLabel ? ` · ${useLabel}` : ""}
               </p>
               <div className="flex items-center gap-1.5">
-                <label htmlFor="grinder-sort" className="text-[11px] text-[#51484b]">
+                <label htmlFor="grinder-sort" className="text-[10px] text-[#51484b]">
                   Sort by:
                 </label>
                 <div className="relative">
@@ -289,7 +331,7 @@ export function GrindersPage({
                     onChange={(event) => {
                       setSort(event.target.value as SortKey);
                     }}
-                    className="h-7 w-[92px] appearance-none rounded-full border border-[#e6d3d6] bg-white px-3 pr-7 text-[11px] text-[#383135] outline-none focus:border-[#dc263e] sm:w-[110px]"
+                    className="h-7 w-[90px] appearance-none rounded-full border border-[#ead4d8] bg-white px-2.5 pr-6 text-[10px] text-[#383135] outline-none focus:border-[#dc263e] sm:w-[108px]"
                   >
                     <option value="default">Default</option>
                     <option value="az">Name A–Z</option>
@@ -329,12 +371,12 @@ export function GrindersPage({
             </div>
 
             {isLoading ? (
-              <div className="flex min-h-[240px] items-center justify-center gap-2 rounded-[14px] border border-[#f1cbd2] bg-white/70 text-sm text-zinc-500">
+              <div className="flex min-h-[170px] items-center justify-center gap-2 rounded-xl border border-[#f3cbd1] bg-white/70 text-sm text-zinc-500">
                 <LoaderCircle className="size-4 animate-spin" />
                 Loading grinders from the product library…
               </div>
             ) : loadError ? (
-              <div className="flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-[14px] border border-[#f1cbd2] bg-white/70 text-center">
+              <div className="flex min-h-[170px] flex-col items-center justify-center gap-3 rounded-xl border border-[#f3cbd1] bg-white/70 text-center">
                 <p className="text-sm text-zinc-500">
                   Grinders could not be loaded from the product library.
                 </p>
@@ -352,10 +394,10 @@ export function GrindersPage({
                 <CatalogAd />
                 <div
                   className={cn(
-                    "mt-2 grid gap-2 sm:gap-3",
+                    "grid gap-1.5 sm:gap-2",
                     listView
                       ? "grid-cols-1"
-                      : "grid-cols-2 xl:grid-cols-4"
+                      : "grid-cols-2 md:grid-cols-3 xl:grid-cols-5"
                   )}
                 >
                   {items.map((item, index) => (
@@ -364,14 +406,14 @@ export function GrindersPage({
                       href={`/products/${grinderProductSlug(item)}`}
                       aria-label={`View ${item.name} product details`}
                       className={cn(
-                        "group overflow-hidden rounded-[14px] border border-[#f1d5da] bg-white/80 shadow-[0_3px_10px_rgba(94,35,43,.05)] transition-all hover:-translate-y-1 hover:shadow-[0_10px_20px_rgba(94,35,43,.12)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e50925]",
-                        listView ? "flex h-[145px] flex-row" : "flex h-[256px] flex-col"
+                        "group overflow-hidden rounded-[11px] border border-[#f5d9de] bg-white/90 shadow-[0_2px_8px_rgba(94,35,43,.04)] transition-all hover:-translate-y-0.5 hover:shadow-[0_7px_16px_rgba(94,35,43,.1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e50925]",
+                        listView ? "flex min-h-[105px] flex-row" : "flex min-h-[150px] flex-col"
                       )}
                     >
                       <div
                         className={cn(
-                          "relative min-h-0 bg-[linear-gradient(145deg,#fffafa,#fff2f4)]",
-                          listView ? "h-full w-[36%] shrink-0" : "h-[164px] shrink-0"
+                          "relative bg-white",
+                          listView ? "h-[105px] w-[100px] shrink-0" : "h-[82px] shrink-0 sm:h-[94px]"
                         )}
                       >
                         <Image
@@ -379,23 +421,23 @@ export function GrindersPage({
                           alt={item.name}
                           fill
                           preload={index < 2}
-                          sizes={listView ? "150px" : "(min-width: 1280px) 20vw, 45vw"}
-                          className="object-contain p-3 transition-transform duration-500 group-hover:scale-105"
+                          sizes={listView ? "100px" : "(min-width: 1280px) 17vw, 45vw"}
+                          className="object-contain p-2 transition-transform duration-500 group-hover:scale-105"
                         />
                       </div>
-                      <div className="relative flex min-w-0 flex-1 flex-col items-center px-2 pb-2 pt-1.5 text-center">
-                        <p className="text-[10px] font-bold uppercase text-[#e50925]">
+                      <div className="relative flex min-w-0 flex-1 flex-col items-center px-2 pb-1.5 text-center">
+                        <p className="line-clamp-1 text-[9px] leading-tight font-semibold text-[#242024] sm:text-[10px]">
                           {item.brand.replace(" 1920", "")}
                         </p>
-                        <h3 className="mt-0.5 line-clamp-1 text-[12px] leading-tight font-semibold text-[#242024] sm:text-[13px]">
+                        <h3 className="line-clamp-1 text-[10px] leading-tight font-semibold text-[#242024] sm:text-[11px]">
                           {item.name}
                         </h3>
-                        <p className="mt-0.5 line-clamp-1 text-[10px] text-[#70676b]">
+                        <p className="mt-0.5 line-clamp-1 text-[8px] text-[#70676b]">
                           {grinderDetail(item)}
                         </p>
-                        <span className="mt-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#e50925] px-3 py-1 text-[10px] font-semibold text-white transition-colors group-hover:bg-[#bd1024] sm:text-[11px]">
+                        <span className="mt-auto inline-flex items-center justify-center gap-1 rounded-full bg-[#e50925] px-2.5 py-1 text-[9px] font-semibold text-white transition-colors group-hover:bg-[#bd1024]">
                           View Details
-                          <ArrowRight className="size-3" />
+                          <ArrowRight className="size-2.5" />
                         </span>
                       </div>
                     </Link>
@@ -403,7 +445,7 @@ export function GrindersPage({
                 </div>
               </>
             ) : (
-              <p className="flex min-h-[240px] items-center justify-center rounded-[14px] border border-[#f1cbd2] bg-white/70 text-sm text-zinc-500">
+              <p className="flex min-h-[170px] items-center justify-center rounded-xl border border-[#f3cbd1] bg-white/70 text-sm text-zinc-500">
                 No grinders listed for this selection yet.
               </p>
             )}

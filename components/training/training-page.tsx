@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
+import { PageHeroTemplate } from "@/components/site/page-hero-template";
 
 type TrainingVideo = {
   name: string;
@@ -223,6 +224,7 @@ export function TrainingPage() {
 
   return (
     <main className="flex-1 bg-[#fff7f7] text-[#292226]">
+      <PageHeroTemplate pageSlug="training" fallback={
       <section className="relative isolate overflow-hidden border-y border-[#f2b2ba] bg-[linear-gradient(105deg,#fff8f8_0%,#ffe8eb_45%,#f7b7c1_100%)]">
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <div className="absolute -left-[120px] -top-[320px] size-[620px] rounded-full border-[26px] border-white/65" />
@@ -283,6 +285,7 @@ export function TrainingPage() {
           </div>
         </div>
       </section>
+      } />
 
       {videosError ? (
         <p role="alert" className="px-4 pt-2 text-center text-xs text-[#9f1d2c]">

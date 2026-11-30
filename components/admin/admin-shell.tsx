@@ -7,6 +7,7 @@ import {
   BarChart3,
   BookOpen,
   ChevronDown,
+  Coffee,
   Home,
   ImageIcon,
   LayoutDashboard,
@@ -25,12 +26,25 @@ import {
 import { useEffect, useState } from "react";
 
 import Image from "@/components/media-image";
-import { adminPageImageFolders } from "@/lib/admin/page-image-folders";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 const nav = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  {
+    label: "Hero Templates",
+    icon: ImageIcon,
+    children: [
+      { href: "/admin/hero-templates/about-us", label: "About Us" },
+      { href: "/admin/hero-templates/espresso-machines", label: "Espresso Machines" },
+      { href: "/admin/hero-templates/grinders", label: "Grinders" },
+      { href: "/admin/hero-templates/flavours", label: "Flavours" },
+      { href: "/admin/hero-templates/cleaning-solution", label: "Cleaning Solution" },
+      { href: "/admin/hero-templates/training", label: "Barista Training" },
+      { href: "/admin/hero-templates/services", label: "Services" },
+      { href: "/admin/hero-templates/news-events", label: "News & Events" },
+    ],
+  },
   {
     label: "Homepage",
     icon: Home,
@@ -48,13 +62,9 @@ const nav = [
     ],
   },
   {
-    label: "Images by Page",
-    icon: ImageIcon,
-    children: adminPageImageFolders.map((page) => ({
-      href:
-        "href" in page ? page.href : `/admin/page-images/${page.slug}`,
-      label: page.label,
-    })),
+    label: "Marcafé Pages",
+    icon: Coffee,
+    children: [{ href: "/admin/marcafe-pages/coffee", label: "Coffee Page" }],
   },
   {
     label: "Navigation",
@@ -156,7 +166,8 @@ export function AdminShell({
   const [productBrandLoadError, setProductBrandLoadError] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({
     Homepage: true,
-    "Images by Page": true,
+    "Hero Templates": true,
+    "Marcafé Pages": true,
     Navigation: true,
     Products: true,
     "News & Events": true,
