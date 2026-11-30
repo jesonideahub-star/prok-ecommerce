@@ -42,6 +42,7 @@ const nav = [
       { href: "/admin/homepage/images", label: "Images" },
       { href: "/admin/homepage/packages", label: "Packages" },
       { href: "/admin/homepage/top-sellers", label: "Top Sellers" },
+      { href: "/admin/homepage/new-arrival", label: "New Arrival" },
     ],
   },
   {

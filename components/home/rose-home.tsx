@@ -27,6 +27,7 @@ import {
   type HomepageSection,
   type NewsCard,
 } from "@/lib/cms/public";
+import { NewArrival } from "@/components/new-arrival";
 import { createClient } from "@/lib/supabase/client";
 import {
   type CarouselApi,
@@ -956,12 +957,12 @@ export function RoseHome() {
         </Link>
         ) : null}
         {sectionEnabled("coffee-card") ? (
-        <Link href={coffeeHref} className="relative min-h-[190px] overflow-hidden rounded-[10px] bg-white ring-1 ring-[#FCE4E7]">
+        <Link href={coffeeHref} className="relative min-h-[190px] overflow-hidden rounded-[10px] bg-[#FCE4E7] ring-1 ring-[#FCE4E7]">
           <div className="relative z-10 p-5">
             <Coffee className="mb-2 size-7 text-[#D7192D]" />
             <h2 className="font-serif text-2xl">{coffeeTitle}</h2>
             <p className="text-xs">{coffeeDescription}</p>
-            <span className="mt-3 inline-block rounded-full bg-[#FCE4E7] px-4 py-2 text-[11px] font-semibold text-[#D7192D]">{coffeeButtonLabel}</span>
+            <span className="mt-3 inline-block rounded-full bg-white px-4 py-2 text-[11px] font-semibold text-[#D7192D]">{coffeeButtonLabel}</span>
           </div>
           <div className="absolute right-0 bottom-0 h-full w-[48%]">
             <Image src={coffeeImage} alt={coffeeTitle} fill className="object-contain" sizes="320px" />
@@ -969,6 +970,13 @@ export function RoseHome() {
         </Link>
         ) : null}
       </section>
+      ) : null}
+
+      {sectionEnabled("new-arrival") ? (
+        <NewArrival
+          title={homepageSections["new-arrival"]?.title}
+          description={homepageSections["new-arrival"]?.description}
+        />
       ) : null}
 
       {sectionEnabled("news") && homepageNews.length > 0 ? (

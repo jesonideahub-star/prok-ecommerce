@@ -4,6 +4,7 @@ import { EntityManager } from "@/components/admin/entity-manager";
 import { HomepageCategoriesManager } from "@/components/admin/homepage-categories-manager";
 import { HomepageContentManager } from "@/components/admin/homepage-content-manager";
 import { HomepageLimitedOfferManager } from "@/components/admin/homepage-limited-offer-manager";
+import { HomepageNewArrivalManager } from "@/components/admin/homepage-new-arrival-manager";
 import { HomepageProductManager } from "@/components/admin/homepage-product-manager";
 import { MediaLibraryPage } from "@/components/admin/media-library-page";
 import { NavigationMenuManager } from "@/components/admin/navigation-menu-manager";
@@ -48,6 +49,10 @@ export default async function AdminContentPage({
 
   if (route === "homepage/top-sellers") {
     return <HomepageProductManager mode="top-sellers" />;
+  }
+
+  if (route === "homepage/new-arrival") {
+    return <HomepageNewArrivalManager />;
   }
 
   const navigationMenuKey = route.startsWith("navigation/")

@@ -173,33 +173,6 @@ export const heroSlides = [
   },
 ] as const;
 
-export const newArrivals = [
-  {
-    name: "La Nuova Era Iron",
-    heading: "Description",
-    tagline: "Strength. Precision. Modern Italian Design.",
-    src: "/images/product-la-nuova-era-iron.png",
-    alt: "La Nuova Era IRON two-group espresso machine",
-    paragraphs: [
-      "Introducing the La Nuova Era IRON — a newly launched professional espresso machine designed to meet the demands of modern cafés and baristas. With its sleek, contemporary aesthetic and integrated LED spotlight, IRON delivers both visual impact and uncompromising performance.",
-      "Built for consistency and control, the IRON features adjustable levers that allow baristas to fine-tune extraction with precision, ensuring every cup meets professional standards. Its robust construction and intuitive interface make it ideal for high-volume environments while maintaining ease of use.",
-      "Whether you’re starting a new café or upgrading your current bar, IRON brings professional-grade Italian engineering to every shot.",
-    ],
-  },
-  {
-    name: "La Nuova Era Iron",
-    heading: "Description",
-    tagline: "Strength. Precision. Modern Italian Design.",
-    src: "/images/product-la-nuova-era-iron-alt.png",
-    alt: "La Nuova Era IRON espresso machine, three-quarter view",
-    paragraphs: [
-      "Introducing the La Nuova Era IRON — a newly launched professional espresso machine designed to meet the demands of modern cafés and baristas. With its sleek, contemporary aesthetic and integrated LED spotlight, IRON delivers both visual impact and uncompromising performance.",
-      "Built for consistency and control, the IRON features adjustable levers that allow baristas to fine-tune extraction with precision, ensuring every cup meets professional standards. Its robust construction and intuitive interface make it ideal for high-volume environments while maintaining ease of use.",
-      "Whether you’re starting a new café or upgrading your current bar, IRON brings professional-grade Italian engineering to every shot.",
-    ],
-  },
-] as const;
-
 export const audienceTiles = [
   {
     id: "office",

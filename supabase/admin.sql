@@ -344,7 +344,7 @@ insert into public.homepage_sections (slug, title, description, button_label, bu
 values
   ('featured', 'Featured', 'Audience tiles and featured machines', '', '', null, true, 1),
   ('gallery', 'Product Gallery', 'Featured products on the homepage', '', '', null, true, 2),
-  ('new-arrival', 'New Arrival', 'Our most loved selections by coffee connoisseurs', '', '', null, true, 3),
+  ('new-arrival', 'New Arrival Products', 'Explore our latest coffee products and equipment.', '', '', null, true, 3),
   ('value-props', 'Value Props', 'Why customers choose Prokrate', '', '', '/images/training-hero.png', true, 4),
   ('packages', 'More Value, More Savings', 'Find the best deals on our premium coffee bundles.', 'Shop Bundles', '/espresso-machines', null, true, 5),
   ('top-seller', 'Top Seller', 'Best-selling products', '', '', null, true, 6),
