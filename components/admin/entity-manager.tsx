@@ -44,6 +44,11 @@ function brandLogoFallback(name: unknown) {
   return brandLogoFallbacks[String(name ?? "").trim().toLowerCase()];
 }
 
+function brandIdentity(value: unknown) {
+  const identity = slugify(String(value ?? "")).replace(/-/g, "");
+  return identity === "dediese" ? "didiesse" : identity;
+}
+
 export function EntityManager({
   table,
   title,
@@ -157,6 +162,45 @@ export function EntityManager({
 
       const isEditing =
         editing.id !== undefined && editing.id !== null && editing.id !== "";
+      if (table === "brands") {
+        const name = String(payload.name ?? "").trim();
+        if (!name) {
+          setError("Enter a brand name before saving.");
+          return;
+        }
+
+        const slug = slugify(String(payload.slug ?? "").trim() || name);
+        if (!slug) {
+          setError("Enter a URL slug containing letters or numbers.");
+          return;
+        }
+
+        payload.name = name;
+        payload.slug = slug;
+        const identities = new Set(
+          [brandIdentity(name), brandIdentity(slug)].filter(Boolean)
+        );
+        const duplicate = rows.find((row) => {
+          if (String(row.id) === String(editing.id ?? "")) return false;
+          return [row.name, row.slug].some((value) =>
+            identities.has(brandIdentity(value))
+          );
+        });
+        const existingBrand = rows.find(
+          (row) => String(row.id) === String(editing.id ?? "")
+        );
+        const identityChanged =
+          !existingBrand ||
+          brandIdentity(existingBrand.name) !== brandIdentity(name) ||
+          brandIdentity(existingBrand.slug) !== brandIdentity(slug);
+        if (duplicate && identityChanged) {
+          setError(
+            `A brand already exists with the name "${String(duplicate.name ?? "this brand")}". Edit that entry instead of creating another.`
+          );
+          return;
+        }
+      }
+
       if (table === "categories" && isEditing) {
         const existing = rows.find((row) => String(row.id) === String(editing.id));
         const previousSlug = String(existing?.slug ?? "");

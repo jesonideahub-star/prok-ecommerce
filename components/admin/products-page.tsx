@@ -14,6 +14,7 @@ type Product = {
   name: string;
   slug: string;
   category: string;
+  groups: number | null;
   uses: string[] | null;
   brands: { name: string } | { name: string }[] | null;
   price: number | null;
@@ -171,7 +172,7 @@ export function ProductsPage({
       try {
         const { data, error: loadError } = await createClient()
           .from("products")
-          .select("id, name, slug, category, uses, price, sale_price, stock, status, image_src, brands(name)")
+          .select("id, name, slug, category, groups, uses, price, sale_price, stock, status, image_src, brands(name)")
           .order("name", { ascending: true });
 
         if (loadError) throw loadError;
@@ -484,6 +485,14 @@ export function ProductsPage({
                     <div>
                       <p className="font-medium text-[#2b2118]">{product.name}</p>
                       <p className="text-xs text-zinc-500">{product.slug}</p>
+                      {product.category === "espresso_machine" &&
+                      product.groups ? (
+                        <p className="mt-1 text-xs text-zinc-500">
+                          {product.groups === 1
+                            ? "Single group"
+                            : `${product.groups} groups`}
+                        </p>
+                      ) : null}
                       {product.category === "espresso_machine" &&
                       product.uses?.length ? (
                         <div className="mt-1 flex flex-wrap gap-1">

@@ -336,7 +336,10 @@ export function EspressoMachinesPage({
   const [isLoadingUseProducts, setIsLoadingUseProducts] = useState(false);
   const [useProductsLoadError, setUseProductsLoadError] = useState<string | null>(null);
   const router = useRouter();
-  const groupCount = group === "1" || group === "2" ? Number(group) : undefined;
+  const groupCount =
+    group === "1" || group === "2" || group === "3"
+      ? Number(group)
+      : undefined;
   const useBucket =
     use === "cafe"
       ? cafeBucket
@@ -585,8 +588,9 @@ export function EspressoMachinesPage({
               </legend>
               <div className="space-y-1.5">
                 {[
-                  { value: "1", label: "1 Group" },
+                  { value: "1", label: "Single Group" },
                   { value: "2", label: "2 Groups" },
+                  { value: "3", label: "3 Groups" },
                 ].map((item) => (
                   <label key={item.value} className="flex cursor-pointer items-center gap-2 text-[10px] text-[#645b5b] sm:text-xs">
                     <input
@@ -710,7 +714,9 @@ export function EspressoMachinesPage({
                         </h3>
                         {item.groups ? (
                           <p className="mt-0.5 text-[9px] text-[#746b6b] sm:text-[10px]">
-                            {item.groups === 1 ? "Single group" : "Double group"}
+                            {item.groups === 1
+                              ? "Single group"
+                              : `${item.groups} groups`}
                           </p>
                         ) : null}
                       </div>

@@ -25,6 +25,7 @@ type ProductRow = {
   name: string;
   slug: string;
   category: string;
+  groups: number | null;
   image_src: string | null;
   description: string | null;
   technical_specifications: unknown;
@@ -175,7 +176,7 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
         const supabase = createClient();
         const { data: product, error: productError } = await supabase
           .from("products")
-          .select("id, name, slug, category, image_src, description, technical_specifications, brands(name)")
+          .select("id, name, slug, category, groups, image_src, description, technical_specifications, brands(name)")
           .eq("slug", slug)
           .eq("category", "espresso_machine")
           .maybeSingle();
@@ -303,7 +304,10 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
   const selectedProductImage = gallery[selectedImage] ?? gallery[0];
   const specifications = [
     ["Model", productName],
-    ["Groups", "Single group"],
+    [
+      "Groups",
+      product.groups === 1 ? "Single group" : `${product.groups ?? 2} groups`,
+    ],
     ["Boiler capacity", detail?.boiler_capacity],
     ["Dimensions", detail?.dimensions],
     ["Display", detail?.display],

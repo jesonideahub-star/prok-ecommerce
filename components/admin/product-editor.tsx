@@ -37,6 +37,17 @@ type ColourGroup = "Standard Colours" | "Special Colours";
 type AvailableColour = { name: string; color: string; group: ColourGroup };
 type ExtraImage = { id?: string; image_src: string; alt: string; is_primary: boolean };
 type EspressoMachineUse = "cafe" | "restaurant" | "home" | "office" | "hotel";
+type EspressoMachineGroupCount = 1 | 2 | 3;
+
+function readEspressoMachineGroupCount(value: unknown): EspressoMachineGroupCount | "" {
+  return value === 1 || value === 2 || value === 3 ? value : "";
+}
+
+function selectedEspressoMachineGroupCount(
+  value: string
+): EspressoMachineGroupCount | "" {
+  return value === "1" ? 1 : value === "2" ? 2 : value === "3" ? 3 : "";
+}
 
 const espressoMachineUses: EspressoMachineUse[] = [
   "cafe",
@@ -190,6 +201,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     slug: "",
     description: "",
     category: "coffee",
+    groups: "" as EspressoMachineGroupCount | "",
     uses: [] as string[],
     brand_id: "",
     sku: "",
@@ -289,6 +301,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
           slug: data.slug ?? "",
           description: data.description ?? "",
           category: data.category ?? "coffee",
+          groups: readEspressoMachineGroupCount(data.groups),
           uses: Array.isArray(data.uses)
             ? data.uses.filter((use: unknown): use is string => typeof use === "string")
             : [],
@@ -593,6 +606,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
           }))
           .filter((group) => group.title && group.rows.length > 0),
         category: form.category,
+        groups:
+          form.category === "espresso_machine" && form.groups !== ""
+            ? form.groups
+            : null,
         uses: form.category === "espresso_machine" ? form.uses : [],
         brand_id: form.brand_id || null,
         sku: form.sku || null,
@@ -794,6 +811,26 @@ export function ProductEditor({ productId }: { productId?: string }) {
             ))}
           </select>
         </label>
+        {form.category === "espresso_machine" ? (
+          <label className="space-y-1.5">
+            <Label>Group configuration</Label>
+            <select
+              className="h-9 w-full rounded-lg border border-[#eadfce] bg-white px-2 text-sm"
+              value={form.groups}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  groups: selectedEspressoMachineGroupCount(event.target.value),
+                }))
+              }
+            >
+              <option value="">Not specified</option>
+              <option value="1">Single group</option>
+              <option value="2">2 groups</option>
+              <option value="3">3 groups</option>
+            </select>
+          </label>
+        ) : null}
         {form.category === "espresso_machine" ? (
           <fieldset className="space-y-2 md:col-span-2">
             <legend className="text-sm font-medium text-[#2b2118]">

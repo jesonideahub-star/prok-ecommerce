@@ -3,9 +3,9 @@ import {
   Cherry,
   ChevronRight,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 
+import Image from "@/components/media-image";
 import { NavigationMenuIcon } from "@/components/navigation-menu-icon";
 import type { NavigationPopupContent } from "@/lib/navigation-menu-content";
 
