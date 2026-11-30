@@ -57,6 +57,10 @@ function folderLabel(value: string) {
   return value.replace(/[-_]+/g, " ");
 }
 
+function pageFolderTitle(value: string) {
+  return folderLabel(value).replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function formatBytes(bytes: number | null) {
   if (bytes === null) return "Unavailable";
   if (bytes === 0) return "0 B";
@@ -129,10 +133,14 @@ export function MediaLibraryDashboard({
 
   const folders = useMemo(() => {
     const knownFolders = [...counts.keys()].filter((name) => name !== "unassigned");
-    return [...new Set([...knownFolders, ...customFolders])].sort((a, b) =>
-      a.localeCompare(b)
+    const initialFolders =
+      initialFolder && initialFolder !== "all" && initialFolder !== "unassigned"
+        ? [initialFolder]
+        : [];
+    return [...new Set([...knownFolders, ...customFolders, ...initialFolders])].sort(
+      (a, b) => a.localeCompare(b)
     );
-  }, [counts, customFolders]);
+  }, [counts, customFolders, initialFolder]);
 
   const filteredItems = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase();
@@ -348,10 +356,12 @@ export function MediaLibraryDashboard({
           </span>
           <div>
             <h1 className="font-serif text-2xl font-semibold text-[#35151c] sm:text-3xl">
-              Media Library
+              {initialFolder ? `${pageFolderTitle(initialFolder)} Images` : "Media Library"}
             </h1>
             <p className="mt-1 text-sm text-[#81666b]">
-              Upload, manage, and organize your website images.
+              {initialFolder
+                ? `Manage images assigned to the ${pageFolderTitle(initialFolder)} page.`
+                : "Upload, manage, and organize your website images."}
             </p>
           </div>
         </div>

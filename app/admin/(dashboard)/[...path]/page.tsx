@@ -12,6 +12,7 @@ import { MediaLibraryPage } from "@/components/admin/media-library-page";
 import { NavigationMenuManager } from "@/components/admin/navigation-menu-manager";
 import { TrainingImageUploader } from "@/components/admin/training-image-uploader";
 import { contentPages } from "@/lib/admin/content-pages";
+import { adminPageImageFolders } from "@/lib/admin/page-image-folders";
 import { isNavigationMenuKey } from "@/lib/navigation-menu-content";
 
 export default async function AdminContentPage({
@@ -29,6 +30,18 @@ export default async function AdminContentPage({
       <MediaLibraryPage
         searchParams={searchParams}
         initialFolder="homepage"
+      />
+    );
+  }
+
+  if (path[0] === "page-images") {
+    if (path.length !== 2) notFound();
+    const page = adminPageImageFolders.find((item) => item.slug === path[1]);
+    if (!page) notFound();
+    return (
+      <MediaLibraryPage
+        searchParams={searchParams}
+        initialFolder={page.folder}
       />
     );
   }

@@ -665,9 +665,9 @@ export function RoseHome() {
   return (
     <div className="overflow-hidden bg-[#FFF3F4] text-[#2b2118]">
       {sectionEnabled("hero") && slide ? (
-      <section className="mx-auto max-w-[1920px] px-4 pt-4 sm:px-6 lg:px-8">
+      <section className="mx-auto w-full max-w-[1920px] px-4 pt-4 sm:px-6 lg:px-8">
         <div
-          className="relative min-h-[220px] max-h-[520px] overflow-hidden rounded-[10px] text-white"
+          className="relative mx-auto min-h-[220px] max-h-[520px] w-full overflow-hidden rounded-[10px] text-white"
           style={{
             aspectRatio: "3 / 1",
             containerType: "inline-size",
@@ -681,7 +681,10 @@ export function RoseHome() {
               fill
               priority
               unoptimized
-              className={slide.fit === "contain" ? "object-contain" : "object-cover object-center"}
+              className={cn(
+                "object-center",
+                slide.fit === "contain" ? "object-contain" : "object-cover"
+              )}
               sizes="100vw"
             />
           ) : null}
@@ -716,7 +719,9 @@ export function RoseHome() {
                       fill
                       unoptimized
                       className={
-                        element.fit === "contain" ? "object-contain" : "object-cover"
+                        element.fit === "contain"
+                          ? "object-contain object-center"
+                          : "object-cover object-center"
                       }
                       sizes="20vw"
                     />

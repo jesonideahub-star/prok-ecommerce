@@ -25,6 +25,7 @@ import {
 import { useEffect, useState } from "react";
 
 import Image from "@/components/media-image";
+import { adminPageImageFolders } from "@/lib/admin/page-image-folders";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +48,15 @@ const nav = [
     ],
   },
   {
+    label: "Images by Page",
+    icon: ImageIcon,
+    children: adminPageImageFolders.map((page) => ({
+      href:
+        "href" in page ? page.href : `/admin/page-images/${page.slug}`,
+      label: page.label,
+    })),
+  },
+  {
     label: "Navigation",
     icon: Menu,
     children: [
@@ -63,7 +73,6 @@ const nav = [
     children: [
       { href: "/admin/products", label: "All Products" },
       { href: "/admin/products/new", label: "Add Product" },
-      { href: "/admin/products/details", label: "Product Details" },
       { href: "/admin/products/categories", label: "Categories" },
       { href: "/admin/products/inventory", label: "Inventory" },
     ],
@@ -147,6 +156,7 @@ export function AdminShell({
   const [productBrandLoadError, setProductBrandLoadError] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({
     Homepage: true,
+    "Images by Page": true,
     Navigation: true,
     Products: true,
     "News & Events": true,
@@ -298,7 +308,7 @@ export function AdminShell({
                               Product categories
                             </p>
                             {productCategoryLinks.map((category) => {
-                              const href = `/admin/products/details?category=${category.value}`;
+                              const href = `/admin/products?category=${category.value}`;
                               return (
                                 <Link
                                   key={category.value}
@@ -324,7 +334,7 @@ export function AdminShell({
                               </p>
                             ) : (
                               productBrandNames.map((brand) => {
-                                const href = `/admin/products/details?brand=${encodeURIComponent(brand)}`;
+                                const href = `/admin/products?brand=${encodeURIComponent(brand)}`;
                                 return (
                                   <Link
                                     key={brand}
