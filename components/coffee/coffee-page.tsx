@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 type SortKey = "default" | "az" | "za";
 type CoffeeProduct = {
   id: string;
+  slug: string;
   name: string;
   brand: string;
   category: "beans" | "pods";
@@ -274,6 +275,7 @@ async function loadCoffeeProducts(): Promise<CoffeeProduct[]> {
 
     const product: CoffeeProduct = {
       id: row.id,
+      slug: row.slug,
       name: row.name,
       brand: productBrand?.name ?? "Marcafé",
       category,
@@ -562,16 +564,22 @@ export function CoffeePage({
             <CatalogAd />
             <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
               {items.map((item, index) => (
-                <CatalogProductCard
+                <Link
                   key={item.id}
-                  name={item.name}
-                  src={item.src}
-                  brand={item.brand}
-                  detail={item.detail}
-                  preload={index < 4}
-                  index={index}
-                  sizes="(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 45vw"
-                />
+                  href={`/products/${encodeURIComponent(item.slug)}`}
+                  aria-label={`View ${item.name} product details`}
+                  className="block cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d0122d]"
+                >
+                  <CatalogProductCard
+                    name={item.name}
+                    src={item.src}
+                    brand={item.brand}
+                    detail={item.detail}
+                    preload={index < 4}
+                    index={index}
+                    sizes="(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 45vw"
+                  />
+                </Link>
               ))}
             </div>
           </>
