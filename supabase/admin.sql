@@ -589,6 +589,45 @@ on storage.objects
 for delete to authenticated
 using (bucket_id = 'images' and public.is_admin());
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'homepage-media',
+  'homepage-media',
+  true,
+  15728640,
+  array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml', 'image/avif']
+)
+on conflict (id) do update
+set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Public read homepage media" on storage.objects;
+create policy "Public read homepage media"
+on storage.objects
+for select
+using (bucket_id = 'homepage-media');
+
+drop policy if exists "Admins upload homepage media" on storage.objects;
+create policy "Admins upload homepage media"
+on storage.objects
+for insert to authenticated
+with check (bucket_id = 'homepage-media' and public.is_admin());
+
+drop policy if exists "Admins update homepage media" on storage.objects;
+create policy "Admins update homepage media"
+on storage.objects
+for update to authenticated
+using (bucket_id = 'homepage-media' and public.is_admin())
+with check (bucket_id = 'homepage-media' and public.is_admin());
+
+drop policy if exists "Admins delete homepage media" on storage.objects;
+create policy "Admins delete homepage media"
+on storage.objects
+for delete to authenticated
+using (bucket_id = 'homepage-media' and public.is_admin());
+
 drop policy if exists "Admins upload barista training images" on storage.objects;
 create policy "Admins upload barista training images"
 on storage.objects

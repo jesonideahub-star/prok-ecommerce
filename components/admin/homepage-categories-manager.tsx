@@ -317,6 +317,7 @@ export function HomepageCategoriesManager() {
                         label="Category image"
                         value={editingCategory.image_src}
                         assignedTo={`homepage-category:${category.slug}`}
+                        bucketName="homepage-media"
                         onBusyChange={(busy) =>
                           setPendingUploads((current) =>
                             Math.max(0, current + (busy ? 1 : -1))

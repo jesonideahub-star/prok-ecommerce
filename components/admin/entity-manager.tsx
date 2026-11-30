@@ -463,6 +463,7 @@ function FieldControl({
           label={field.label}
           value={typeof value === "string" ? value : ""}
           assignedTo={assignedTo}
+          bucketName={assignedTo === "homepage" ? "homepage-media" : "images"}
           onChange={onChange}
           onBusyChange={onBusyChange}
         />

@@ -620,6 +620,7 @@ export function HomepageProductManager({ mode }: { mode: ManagerMode }) {
               label="Promo image"
               value={newPackagePromo.image_src}
               assignedTo={`package:${newPackagePromo.id}`}
+              bucketName="homepage-media"
               onBusyChange={(busy) =>
                 setPendingUploads((current) => Math.max(0, current + (busy ? 1 : -1)))
               }
@@ -814,6 +815,7 @@ export function HomepageProductManager({ mode }: { mode: ManagerMode }) {
                           label="Promo image"
                           value={editingPackage.image_src}
                           assignedTo={`package:${packageDeal.id}`}
+                          bucketName="homepage-media"
                           onBusyChange={(busy) =>
                             setPendingUploads((current) =>
                               Math.max(0, current + (busy ? 1 : -1))

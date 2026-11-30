@@ -336,6 +336,7 @@ export function HomepageContentManager() {
                             label="Card image"
                             value={draft.image_src}
                             assignedTo={`homepage-content:${section.slug}`}
+                            bucketName="homepage-media"
                             onBusyChange={(busy) =>
                               setPendingUploads((current) =>
                                 Math.max(0, current + (busy ? 1 : -1))

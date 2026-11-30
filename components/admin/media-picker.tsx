@@ -15,12 +15,14 @@ export function MediaPicker({
   onChange,
   assignedTo,
   onBusyChange,
+  bucketName = "images",
 }: {
   label: string;
   value?: string | null;
   onChange: (src: string) => void;
   assignedTo?: string;
   onBusyChange?: (busy: boolean) => void;
+  bucketName?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -34,7 +36,8 @@ export function MediaPicker({
       const supabase = createClient();
       const safe = file.name.replace(/[^\w.\-]+/g, "-").toLowerCase();
       const path = `cms/${Date.now()}-${safe}`;
-      const upload = await supabase.storage.from("images").upload(path, file, {
+      const bucket = supabase.storage.from(bucketName);
+      const upload = await bucket.upload(path, file, {
         cacheControl: "31536000",
         upsert: false,
       });
@@ -42,21 +45,27 @@ export function MediaPicker({
         setError(upload.error.message);
         return;
       }
-      const src = mediaPublicPath(path);
-      const mediaInsert = await supabase.from("media").insert({
-        file_name: file.name,
-        storage_path: path,
-        assigned_to: assignedTo ?? null,
-        alt: file.name.replace(/\.[^.]+$/, ""),
-      });
-      if (mediaInsert.error) {
-        const cleanup = await supabase.storage.from("images").remove([path]);
-        setError(
-          cleanup.error
-            ? `${mediaInsert.error.message} Uploaded file cleanup failed: ${cleanup.error.message}`
-            : mediaInsert.error.message
-        );
-        return;
+      const src =
+        bucketName === "images"
+          ? mediaPublicPath(path)
+          : bucket.getPublicUrl(path).data.publicUrl;
+
+      if (bucketName === "images") {
+        const mediaInsert = await supabase.from("media").insert({
+          file_name: file.name,
+          storage_path: path,
+          assigned_to: assignedTo ?? null,
+          alt: file.name.replace(/\.[^.]+$/, ""),
+        });
+        if (mediaInsert.error) {
+          const cleanup = await bucket.remove([path]);
+          setError(
+            cleanup.error
+              ? `${mediaInsert.error.message} Uploaded file cleanup failed: ${cleanup.error.message}`
+              : mediaInsert.error.message
+          );
+          return;
+        }
       }
 
       onChange(src);
