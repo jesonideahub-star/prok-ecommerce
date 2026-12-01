@@ -22,6 +22,14 @@ type TrainingVideo = {
 };
 
 type TrainingCourseImages = Record<string, string>;
+type TrainingCourse = {
+  id: string;
+  title: string;
+  description: string | null;
+  image_src: string | null;
+  learning_outcomes: string | null;
+  enrollment_href: string | null;
+};
 
 const trainingBucket = "Barista_Training";
 const videoExtensions = /\.(mp4|webm|mov|m4v|ogv)$/i;
@@ -43,12 +51,7 @@ async function loadTrainingCourseImages(): Promise<TrainingCourseImages> {
           file.id !== null && file.name.toLowerCase() === imageName.toLowerCase()
       );
 
-      if (!image) {
-        console.error(
-          `Unable to find "${imageName}" in the ${trainingBucket} bucket.`
-        );
-        return [];
-      }
+      if (!image) return [];
 
       const publicUrl = bucket.getPublicUrl(image.name).data.publicUrl;
       const cacheVersion = image.updated_at ?? image.created_at;
@@ -130,10 +133,9 @@ async function loadTrainingVideos(): Promise<TrainingVideo[]> {
   );
 }
 
-const courseHighlights = [
+const legacyCourseDefaults = [
   {
     title: "Barista 101",
-    description: "Discussion and Insights",
     imageName: "website2.png",
     fallbackImage: "/images/about-latte.png",
     outcomes: [
@@ -146,11 +148,9 @@ const courseHighlights = [
       "Cafe Management",
       "Espresso Making",
     ],
-    href: "/#contact",
   },
   {
     title: "Barista 102",
-    description: "Discussion and Insights",
     imageName: "website10.png",
     fallbackImage: "/images/training-hero.png",
     outcomes: [
@@ -163,7 +163,6 @@ const courseHighlights = [
       "Machine Calibration",
       "Sensory and Brewing",
     ],
-    href: "/#contact",
   },
 ] as const;
 
@@ -176,8 +175,11 @@ const benefits = [
 
 export function TrainingPage() {
   const [videos, setVideos] = useState<TrainingVideo[]>([]);
+  const [courses, setCourses] = useState<TrainingCourse[]>([]);
   const [courseImages, setCourseImages] = useState<TrainingCourseImages>({});
   const [videosError, setVideosError] = useState(false);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+  const [coursesError, setCoursesError] = useState(false);
   const trainingHeroImage =
     courseImages["website10.png"] ?? "/images/training-hero.png";
 
@@ -196,6 +198,33 @@ export function TrainingPage() {
     }
 
     void load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCourses() {
+      try {
+        const { data, error } = await createClient()
+          .from("training_courses")
+          .select("id,title,description,image_src,learning_outcomes,enrollment_href")
+          .eq("status", "published")
+          .order("sort_order", { ascending: true });
+
+        if (error) throw error;
+        if (active) setCourses(data ?? []);
+      } catch (error) {
+        console.error("Unable to load training courses.", error);
+        if (active) setCoursesError(true);
+      } finally {
+        if (active) setCoursesLoading(false);
+      }
+    }
+
+    void loadCourses();
     return () => {
       active = false;
     };
@@ -304,52 +333,96 @@ export function TrainingPage() {
               Professional training for coffee enthusiasts and business owners.
             </p>
           </div>
-          <div className="mx-auto grid max-w-[1120px] grid-cols-1 gap-5 sm:grid-cols-2">
-            {courseHighlights.map((course) => (
-              <article
-                key={course.title}
-                className="flex min-w-0 flex-col overflow-hidden rounded-[18px] border border-[#f2d6d7] bg-white/75 shadow-[0_3px_12px_rgba(115,38,44,.04)]"
-              >
-                <div className="relative aspect-[1.5] overflow-hidden bg-[#eee8e4]">
-                  <Image
-                    src={courseImages[course.imageName] ?? course.fallbackImage}
-                    alt={course.title}
-                    fill
-                    sizes="(min-width: 1120px) 560px, (min-width: 640px) 50vw, 100vw"
-                    className="object-cover"
-                  />
-                </div>
-                <div className="flex flex-1 flex-col p-4 sm:p-5">
-                  <h3 className="font-serif text-[21px] leading-[1.05] font-bold text-[#432725] sm:text-[26px]">
-                    {course.title}
-                  </h3>
-                  <p className="mt-2 text-[13px] leading-snug text-[#5e5553] sm:text-[16px]">
-                    {course.description}
-                  </p>
-                  <ul className="mt-3 space-y-1.5">
-                    {course.outcomes.map((outcome) => (
-                      <li
-                        key={outcome}
-                        className="flex items-start gap-2 text-[12px] leading-snug text-[#51494a] sm:text-[15px]"
-                      >
-                        <Check className="mt-0.5 size-4 shrink-0 rounded-full bg-[#e50925] p-[3px] text-white" />
-                        {outcome}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-auto flex justify-center pt-5">
-                    <Link
-                      href={course.href}
-                      className="inline-flex min-w-[155px] items-center justify-center gap-2 rounded-full bg-[#e50925] px-5 py-3 text-[14px] font-semibold text-white transition-colors hover:bg-[#bd1024]"
-                    >
-                      {course.title.startsWith("Customized") ? "Contact Us" : "Enroll Now"}
-                      <ArrowRight className="size-4" />
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+          {coursesLoading ? (
+            <p role="status" className="py-8 text-center text-sm text-[#5e5553]">
+              Loading courses…
+            </p>
+          ) : coursesError ? (
+            <p role="alert" className="py-8 text-center text-sm text-[#9f1d2c]">
+              Training courses could not be loaded. Please try again later.
+            </p>
+          ) : courses.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[#5e5553]">
+              No training courses are currently available.
+            </p>
+          ) : (
+            <div className="mx-auto grid max-w-[1120px] grid-cols-1 gap-5 sm:grid-cols-2">
+              {courses.map((course) => {
+                const legacyDefaults = legacyCourseDefaults.find(
+                  (item) => item.title === course.title
+                );
+                const outcomes =
+                  course.learning_outcomes === null
+                    ? legacyDefaults?.outcomes ?? []
+                    : course.learning_outcomes
+                        .split(/\r?\n/)
+                        .map((outcome) => outcome.trim())
+                        .filter(Boolean);
+                const savedImage = course.image_src?.trim();
+                const useLegacyImage =
+                  !savedImage || savedImage === "/images/training-course-thumb.png";
+                const imageSrc = useLegacyImage
+                  ? (legacyDefaults &&
+                      courseImages[legacyDefaults.imageName]) ||
+                    legacyDefaults?.fallbackImage ||
+                    savedImage ||
+                    "/images/training-course-thumb.png"
+                  : savedImage;
+
+                return (
+                  <article
+                    key={course.id}
+                    className="flex min-w-0 flex-col overflow-hidden rounded-[18px] border border-[#f2d6d7] bg-white/75 shadow-[0_3px_12px_rgba(115,38,44,.04)]"
+                  >
+                    <div className="relative aspect-[1.5] overflow-hidden bg-[#eee8e4]">
+                      <Image
+                        src={imageSrc}
+                        alt={course.title}
+                        fill
+                        sizes="(min-width: 1120px) 560px, (min-width: 640px) 50vw, 100vw"
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col p-4 sm:p-5">
+                      <h3 className="font-serif text-[21px] leading-[1.05] font-bold text-[#432725] sm:text-[26px]">
+                        {course.title}
+                      </h3>
+                      {course.description ? (
+                        <p className="mt-2 text-[13px] leading-snug text-[#5e5553] sm:text-[16px]">
+                          {course.description}
+                        </p>
+                      ) : null}
+                      {outcomes.length > 0 ? (
+                        <ul className="mt-3 space-y-1.5">
+                          {outcomes.map((outcome, index) => (
+                            <li
+                              key={`${course.id}-${index}`}
+                              className="flex items-start gap-2 text-[12px] leading-snug text-[#51494a] sm:text-[15px]"
+                            >
+                              <Check className="mt-0.5 size-4 shrink-0 rounded-full bg-[#e50925] p-[3px] text-white" />
+                              {outcome}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      <div className="mt-auto flex justify-center pt-5">
+                        <Link
+                          href={
+                            course.enrollment_href?.trim() ||
+                            `/training/enroll?course=${encodeURIComponent(course.id)}`
+                          }
+                          className="inline-flex min-w-[155px] items-center justify-center gap-2 rounded-full bg-[#e50925] px-5 py-3 text-[14px] font-semibold text-white transition-colors hover:bg-[#bd1024]"
+                        >
+                          {course.title.startsWith("Customized") ? "Contact Us" : "Enroll Now"}
+                          <ArrowRight className="size-4" />
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 

@@ -300,6 +300,39 @@ export function TrainingImageUploader() {
     return (data ?? []) as CourseImageReference[];
   }
 
+  async function setBarista101Image(item: TrainingMedia) {
+    if (busy) return;
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const supabase = createClient();
+      const imageUrl = supabase.storage.from(bucketName).getPublicUrl(item.name).data.publicUrl;
+      const { data, error: updateError } = await supabase
+        .from("training_courses")
+        .update({ image_src: imageUrl })
+        .eq("title", "Barista 101")
+        .select("id");
+
+      if (updateError) throw updateError;
+      if (!data?.length) {
+        throw new Error('No "Barista 101" course was found to update.');
+      }
+
+      setMessage(`${displayName(item.name)} is now the Barista 101 course image.`);
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : "Unable to set the Barista 101 course image."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function renameMedia(item: TrainingMedia) {
     if (busy) return;
 
@@ -506,65 +539,57 @@ export function TrainingImageUploader() {
         </p>
       ) : (
         <div className="space-y-6">
-          {[
-            { title: "Images", items: images },
-            { title: "Videos", items: videos },
-          ].map(({ title, items }) => (
-            <section key={title} aria-label={`Training ${title.toLowerCase()}`}>
-              <h3 className="mb-3 text-sm font-semibold text-[#2b2118]">
-                {title} ({items.length})
-              </h3>
-              {items.length > 0 ? (
-                <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {items.map((item) => (
-                    <li
-                      key={item.name}
-                      className="overflow-hidden rounded-lg border border-[#eadfce] bg-white"
-                    >
-                      <div className="flex aspect-video items-center justify-center bg-[#faf6ef]">
-                        {item.signedUrl ? (
-                          item.kind === "image" ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={item.signedUrl}
-                              alt={displayName(item.name)}
-                              className="h-full w-full object-contain"
-                            />
-                          ) : (
-                            <video
-                              src={item.signedUrl}
-                              controls
-                              preload="none"
-                              className="h-full w-full"
-                            />
-                          )
-                        ) : (
-                          <span className="px-3 text-center text-xs text-zinc-500">
-                            Preview unavailable
-                          </span>
-                        )}
-                      </div>
-                      <div className="space-y-3 p-3">
-                        {editingPath === item.name ? (
-                          <form
-                            className="space-y-2"
-                            onSubmit={(event) => {
-                              event.preventDefault();
-                              void renameMedia(item);
-                            }}
-                          >
-                            <label className="block space-y-1">
-                              <span className="text-xs font-medium text-zinc-600">
-                                File name
+          <section aria-label="Training images">
+            <h3 className="mb-3 text-sm font-semibold text-[#2b2118]">
+              Images ({images.length})
+            </h3>
+            {images.length > 0 ? (
+              <div className="overflow-x-auto rounded-lg border border-[#eadfce]">
+                <table className="w-full min-w-[800px] text-left text-sm">
+                  <thead className="bg-[#faf6ef] text-[#9b1020]">
+                    <tr>
+                      <th scope="col" className="px-4 py-3 font-medium">Preview</th>
+                      <th scope="col" className="px-4 py-3 font-medium">File name</th>
+                      <th scope="col" className="px-4 py-3 font-medium">Size</th>
+                      <th scope="col" className="px-4 py-3 font-medium">Uploaded</th>
+                      <th scope="col" className="px-4 py-3 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {images.map((item) => (
+                      <tr key={item.name} className="border-t border-[#eadfce]">
+                        <td className="px-4 py-2">
+                          <div className="flex size-14 items-center justify-center overflow-hidden rounded bg-[#faf6ef]">
+                            {item.signedUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={item.signedUrl}
+                                alt={displayName(item.name)}
+                                className="h-full w-full object-contain"
+                              />
+                            ) : (
+                              <span className="px-1 text-center text-[10px] text-zinc-500">
+                                Preview unavailable
                               </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="max-w-[280px] px-4 py-2">
+                          {editingPath === item.name ? (
+                            <form
+                              className="flex flex-wrap items-center gap-2"
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                void renameMedia(item);
+                              }}
+                            >
                               <Input
                                 value={editName}
                                 disabled={busy}
                                 onChange={(event) => setEditName(event.currentTarget.value)}
                                 aria-label={`File name for ${displayName(item.name)}`}
+                                className="min-w-40 flex-1"
                               />
-                            </label>
-                            <div className="flex gap-2">
                               <Button type="submit" size="sm" disabled={busy}>
                                 {busy ? "Saving…" : "Save"}
                               </Button>
@@ -577,22 +602,33 @@ export function TrainingImageUploader() {
                               >
                                 Cancel
                               </Button>
-                            </div>
-                          </form>
-                        ) : (
-                          <>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-[#2b2118]">
-                                {displayName(item.name)}
-                              </p>
-                              <p className="mt-1 text-xs text-zinc-500">
-                                {formatBytes(item.size)}
-                                {item.createdAt
-                                  ? ` · ${new Date(item.createdAt).toLocaleDateString()}`
-                                  : ""}
-                              </p>
-                            </div>
-                            <div className="flex gap-2">
+                            </form>
+                          ) : (
+                            <span className="block truncate font-medium text-[#2b2118]">
+                              {displayName(item.name)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2 text-zinc-600">
+                          {formatBytes(item.size)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2 text-zinc-600">
+                          {item.createdAt
+                            ? new Date(item.createdAt).toLocaleDateString()
+                            : "—"}
+                        </td>
+                        <td className="px-4 py-2">
+                          {editingPath === item.name ? null : (
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => void setBarista101Image(item)}
+                              >
+                                Set as Barista 101 image
+                              </Button>
                               <Button
                                 type="button"
                                 size="sm"
@@ -623,17 +659,132 @@ export function TrainingImageUploader() {
                                 Delete
                               </Button>
                             </div>
-                          </>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-zinc-400">No {title.toLowerCase()} uploaded.</p>
-              )}
-            </section>
-          ))}
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-sm text-zinc-400">No images uploaded.</p>
+            )}
+          </section>
+
+          <section aria-label="Training videos">
+            <h3 className="mb-3 text-sm font-semibold text-[#2b2118]">
+              Videos ({videos.length})
+            </h3>
+            {videos.length > 0 ? (
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {videos.map((item) => (
+                  <li
+                    key={item.name}
+                    className="overflow-hidden rounded-lg border border-[#eadfce] bg-white"
+                  >
+                    <div className="flex aspect-video items-center justify-center bg-[#faf6ef]">
+                      {item.signedUrl ? (
+                        <video
+                          src={item.signedUrl}
+                          controls
+                          preload="none"
+                          className="h-full w-full"
+                        />
+                      ) : (
+                        <span className="px-3 text-center text-xs text-zinc-500">
+                          Preview unavailable
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-3 p-3">
+                      {editingPath === item.name ? (
+                        <form
+                          className="space-y-2"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            void renameMedia(item);
+                          }}
+                        >
+                          <label className="block space-y-1">
+                            <span className="text-xs font-medium text-zinc-600">
+                              File name
+                            </span>
+                            <Input
+                              value={editName}
+                              disabled={busy}
+                              onChange={(event) => setEditName(event.currentTarget.value)}
+                              aria-label={`File name for ${displayName(item.name)}`}
+                            />
+                          </label>
+                          <div className="flex gap-2">
+                            <Button type="submit" size="sm" disabled={busy}>
+                              {busy ? "Saving…" : "Save"}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => setEditingPath("")}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[#2b2118]">
+                              {displayName(item.name)}
+                            </p>
+                            <p className="mt-1 text-xs text-zinc-500">
+                              {formatBytes(item.size)}
+                              {item.createdAt
+                                ? ` · ${new Date(item.createdAt).toLocaleDateString()}`
+                                : ""}
+                            </p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => {
+                                setError("");
+                                setMessage("");
+                                setEditName(displayName(item.name));
+                                setEditingPath(item.name);
+                                setDeleteTarget(null);
+                              }}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => {
+                                setError("");
+                                setMessage("");
+                                setDeleteTarget(item);
+                                setEditingPath("");
+                              }}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-zinc-400">No videos uploaded.</p>
+            )}
+          </section>
         </div>
       )}
     </section>

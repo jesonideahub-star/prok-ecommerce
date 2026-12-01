@@ -103,8 +103,10 @@ export const contentPages: Record<string, ContentPage> = {
   },
   training: {
     table: "training_courses",
-    title: "Barista Training",
-    description: "Manage course details, schedules, instructors, and enrollment links.",
+    title: "Barista Training Courses",
+    singularLabel: "Course",
+    description:
+      "Manage the courses shown on the public Barista Training page, including each course image, description, learning outcomes, enrollment link, visibility, and display order.",
     labelKey: "title",
     assignedTo: "training",
     defaults: { status: "published", featured: false, sort_order: 0 },
@@ -119,7 +121,11 @@ export const contentPages: Record<string, ContentPage> = {
       { name: "location", label: "Location", type: "text" },
       { name: "overview", label: "Overview", type: "textarea" },
       { name: "requirements", label: "Requirements", type: "textarea" },
-      { name: "learning_outcomes", label: "Learning outcomes", type: "textarea" },
+      {
+        name: "learning_outcomes",
+        label: "Learning outcomes (one per line)",
+        type: "textarea",
+      },
       { name: "enrollment_href", label: "Enrollment link", type: "text" },
       { name: "contact_info", label: "Contact information", type: "text" },
       { name: "image_src", label: "Course image", type: "image" },
