@@ -9,6 +9,11 @@ import { Label } from "@/components/ui/label";
 import { mediaPublicPath } from "@/lib/admin/utils";
 import { createClient } from "@/lib/supabase/client";
 
+const maxUploadBytes = {
+  images: 15 * 1024 * 1024,
+  "homepage-media": 50 * 1024 * 1024,
+} as const;
+
 export function MediaPicker({
   label,
   value,
@@ -26,9 +31,22 @@ export function MediaPicker({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const maxFileSize =
+    bucketName === "homepage-media"
+      ? maxUploadBytes["homepage-media"]
+      : bucketName === "images"
+        ? maxUploadBytes.images
+        : undefined;
 
   async function onFile(file: File | undefined) {
     if (!file) return;
+    if (maxFileSize !== undefined && file.size > maxFileSize) {
+      setError(
+        `This file exceeds the ${Math.round(maxFileSize / (1024 * 1024))} MB upload limit. Choose a smaller image.`
+      );
+      return;
+    }
+
     setBusy(true);
     onBusyChange?.(true);
     setError("");
@@ -94,6 +112,11 @@ export function MediaPicker({
       ) : null}
       <Input type="text" value={value ?? ""} onChange={(event) => onChange(event.target.value)} placeholder="/images/..." />
       <Input type="file" accept="image/*" disabled={busy} onChange={(event) => void onFile(event.target.files?.[0])} />
+      {maxFileSize !== undefined ? (
+        <p className="text-xs text-zinc-500">
+          Maximum file size: {Math.round(maxFileSize / (1024 * 1024))} MB.
+        </p>
+      ) : null}
       {busy ? <p className="text-xs text-zinc-500">Uploading…</p> : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
       <Button type="button" variant="outline" size="sm" onClick={() => onChange("")}>
