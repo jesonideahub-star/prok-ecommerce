@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Send } from "lucide-react";
 import Link from "next/link";
 
@@ -15,6 +15,8 @@ type TrainingCourse = {
   price: number | string | null;
 };
 
+const contactEmail = "info@prokrate.com";
+
 function localDateValue() {
   const date = new Date();
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
@@ -22,19 +24,13 @@ function localDateValue() {
 }
 
 export function TrainingEnrollmentPage({ courseId }: { courseId: string }) {
-  const preferredDateInput = useRef<HTMLInputElement>(null);
   const [course, setCourse] = useState<TrainingCourse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (preferredDateInput.current) {
-      preferredDateInput.current.min = localDateValue();
-    }
-  }, []);
+  const [selectedDate, setSelectedDate] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -79,7 +75,6 @@ export function TrainingEnrollmentPage({ courseId }: { courseId: string }) {
     const name = String(formData.get("name") ?? "").trim();
     const email = String(formData.get("email") ?? "").trim();
     const phone = String(formData.get("phone") ?? "").trim();
-    const preferredDate = String(formData.get("preferredDate") ?? "");
     const participants = String(formData.get("participants") ?? "1");
     const additionalInfo = String(formData.get("additionalInfo") ?? "").trim();
 
@@ -88,29 +83,33 @@ export function TrainingEnrollmentPage({ courseId }: { courseId: string }) {
     setMessage("");
 
     try {
+      const requestDetails = [
+        "Barista training enrollment request",
+        `Course: ${course.title}`,
+        `Preferred date: ${selectedDate}`,
+        `Participants: ${participants}`,
+        `Name: ${name}`,
+        `Email: ${email}`,
+        `Phone: ${phone}`,
+        additionalInfo ? `Additional information: ${additionalInfo}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
       const { error } = await createClient()
         .from("inquiries")
         .insert({
           name,
           email,
           phone,
-          message: [
-            "Barista training enrollment request",
-            `Course: ${course.title}`,
-            `Preferred date: ${preferredDate}`,
-            `Participants: ${participants}`,
-            additionalInfo ? `Additional information: ${additionalInfo}` : "",
-          ]
-            .filter(Boolean)
-            .join("\n"),
+          message: requestDetails,
         });
 
       if (error) throw error;
 
       form.reset();
-      setMessage(
-        "Your enrollment request has been sent. Our team will contact you to confirm the training date."
-      );
+      setMessage("Your email app should open with the enrollment request ready to send.");
+      const subject = `Barista Training Enrollment - ${course.title}`;
+      window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(requestDetails)}`;
     } catch (error) {
       setSubmitError(
         error instanceof Error
@@ -189,108 +188,127 @@ export function TrainingEnrollmentPage({ courseId }: { courseId: string }) {
                   ) : null}
                 </div>
 
-                <form className="space-y-5" onSubmit={(event) => void submitEnrollment(event)}>
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-medium text-[#432725]">
-                      Preferred training date
-                    </span>
-                    <span className="relative block">
-                      <CalendarDays className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#9f1d2c]" />
-                      <input
-                        ref={preferredDateInput}
-                        type="date"
-                        name="preferredDate"
-                        required
-                        className="h-11 w-full rounded-lg border border-[#eadfce] bg-white pl-10 pr-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
-                      />
-                    </span>
-                    <span className="block text-xs text-zinc-500">
-                      This is a requested date, not a confirmed booking.
-                    </span>
+                <div className="space-y-1.5">
+                  <label htmlFor="preferred-training-date" className="block text-sm font-medium text-[#432725]">
+                    Choose a preferred training date
                   </label>
+                  <span className="relative block">
+                    <CalendarDays className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#9f1d2c]" />
+                    <input
+                      id="preferred-training-date"
+                      type="date"
+                      min={localDateValue()}
+                      value={selectedDate}
+                      onChange={(event) => {
+                        setSelectedDate(event.currentTarget.value);
+                        setSubmitError("");
+                        setMessage("");
+                      }}
+                      className="h-11 w-full rounded-lg border border-[#eadfce] bg-white pl-10 pr-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
+                    />
+                  </span>
+                  <p className="text-xs text-zinc-500">
+                    This is a requested date, not a confirmed booking.
+                  </p>
+                </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block space-y-1.5">
-                      <span className="text-sm font-medium text-[#432725]">Full name</span>
-                      <input
-                        name="name"
-                        type="text"
-                        autoComplete="name"
-                        required
-                        className="h-11 w-full rounded-lg border border-[#eadfce] bg-white px-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
-                      />
-                    </label>
-                    <label className="block space-y-1.5">
-                      <span className="text-sm font-medium text-[#432725]">Email address</span>
-                      <input
-                        name="email"
-                        type="email"
-                        autoComplete="email"
-                        required
-                        className="h-11 w-full rounded-lg border border-[#eadfce] bg-white px-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
-                      />
-                    </label>
-                  </div>
+                {selectedDate ? (
+                  <form
+                    className="mt-6 space-y-5 border-t border-[#eadfce] pt-6"
+                    onSubmit={(event) => void submitEnrollment(event)}
+                  >
+                    <p className="text-sm font-medium text-[#432725]">
+                      Your details for {new Date(`${selectedDate}T00:00:00`).toLocaleDateString()}
+                    </p>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block space-y-1.5">
-                      <span className="text-sm font-medium text-[#432725]">Phone number</span>
-                      <input
-                        name="phone"
-                        type="tel"
-                        autoComplete="tel"
-                        required
-                        className="h-11 w-full rounded-lg border border-[#eadfce] bg-white px-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
-                      />
-                    </label>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium text-[#432725]">Full name</span>
+                        <input
+                          name="name"
+                          type="text"
+                          autoComplete="name"
+                          required
+                          className="h-11 w-full rounded-lg border border-[#eadfce] bg-white px-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
+                        />
+                      </label>
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium text-[#432725]">Email address</span>
+                        <input
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          required
+                          className="h-11 w-full rounded-lg border border-[#eadfce] bg-white px-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium text-[#432725]">Phone number</span>
+                        <input
+                          name="phone"
+                          type="tel"
+                          autoComplete="tel"
+                          required
+                          className="h-11 w-full rounded-lg border border-[#eadfce] bg-white px-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
+                        />
+                      </label>
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium text-[#432725]">
+                          Number of participants
+                        </span>
+                        <input
+                          name="participants"
+                          type="number"
+                          min="1"
+                          max="50"
+                          defaultValue="1"
+                          required
+                          className="h-11 w-full rounded-lg border border-[#eadfce] bg-white px-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
+                        />
+                      </label>
+                    </div>
+
                     <label className="block space-y-1.5">
                       <span className="text-sm font-medium text-[#432725]">
-                        Number of participants
+                        Additional information{" "}
+                        <span className="font-normal text-zinc-500">(optional)</span>
                       </span>
-                      <input
-                        name="participants"
-                        type="number"
-                        min="1"
-                        max="50"
-                        defaultValue="1"
-                        required
-                        className="h-11 w-full rounded-lg border border-[#eadfce] bg-white px-3 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
+                      <textarea
+                        name="additionalInfo"
+                        rows={4}
+                        className="w-full resize-y rounded-lg border border-[#eadfce] bg-white px-3 py-2 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
                       />
                     </label>
-                  </div>
 
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-medium text-[#432725]">
-                      Additional information <span className="font-normal text-zinc-500">(optional)</span>
-                    </span>
-                    <textarea
-                      name="additionalInfo"
-                      rows={4}
-                      className="w-full resize-y rounded-lg border border-[#eadfce] bg-white px-3 py-2 text-sm outline-none focus:border-[#d7182e] focus:ring-2 focus:ring-[#d7182e]/15"
-                    />
-                  </label>
+                    {submitError ? (
+                      <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+                        {submitError}
+                      </p>
+                    ) : null}
+                    {message ? (
+                      <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">
+                        {message}
+                      </p>
+                    ) : null}
 
-                  {submitError ? (
-                    <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-                      {submitError}
-                    </p>
-                  ) : null}
-                  {message ? (
-                    <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">
-                      {message}
-                    </p>
-                  ) : null}
-
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#e50925] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#bd1024] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-                  >
-                    <Send className="size-4" />
-                    {saving ? "Sending request…" : "Request enrollment"}
-                    <ArrowRight className="size-4" />
-                  </button>
-                </form>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#e50925] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#bd1024] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                    >
+                      <Send className="size-4" />
+                      {saving ? "Preparing request…" : "Send enrollment request"}
+                      <ArrowRight className="size-4" />
+                    </button>
+                  </form>
+                ) : (
+                  <p role="status" className="mt-6 rounded-lg bg-[#fff7f7] px-4 py-3 text-sm text-[#5e5553]">
+                    Select a date from the calendar to enter your details.
+                  </p>
+                )}
               </>
             ) : null}
           </div>
