@@ -24,12 +24,40 @@ const playfair = Playfair_Display({
 });
 
 const adsenseClient = getAdsenseClient();
+const siteTitle = "Prokrate | Premium Coffee Collection";
+const siteDescription =
+  "Commercial espresso machines, grinders, flavoring, and barista training.";
+const siteLogo = "/images/PITCORP.png";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteContact.website),
-  title: "Prokrate | Premium Coffee Collection",
-  description:
-    "Commercial espresso machines, grinders, flavoring, and barista training.",
+  title: siteTitle,
+  description: siteDescription,
+  icons: {
+    icon: siteLogo,
+    apple: siteLogo,
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_PH",
+    siteName: siteContact.legalName,
+    title: siteTitle,
+    description: siteDescription,
+    images: [
+      {
+        url: siteLogo,
+        width: 3508,
+        height: 1374,
+        alt: "PITCORP",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteTitle,
+    description: siteDescription,
+    images: [siteLogo],
+  },
   ...(adsenseClient
     ? { other: { "google-adsense-account": adsenseClient } }
     : {}),
