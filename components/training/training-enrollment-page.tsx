@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, Send } from "lucide-react";
 import Link from "next/link";
 
 import { createClient } from "@/lib/supabase/client";
+import { trainingEnrollmentRecipient } from "@/lib/training/enrollment-email";
 
 type TrainingCourse = {
   id: string;
@@ -14,8 +15,6 @@ type TrainingCourse = {
   schedule: string | null;
   price: number | string | null;
 };
-
-const contactEmail = "baristatraining50@gmail.com";
 
 function localDateValue() {
   const date = new Date();
@@ -29,6 +28,7 @@ export function TrainingEnrollmentPage({ courseId }: { courseId: string }) {
   const [loadError, setLoadError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [message, setMessage] = useState("");
+  const [deliveryWarning, setDeliveryWarning] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
 
@@ -81,6 +81,7 @@ export function TrainingEnrollmentPage({ courseId }: { courseId: string }) {
     setSaving(true);
     setSubmitError("");
     setMessage("");
+    setDeliveryWarning("");
 
     try {
       const requestDetails = [
@@ -107,11 +108,46 @@ export function TrainingEnrollmentPage({ courseId }: { courseId: string }) {
       if (error) throw error;
 
       form.reset();
+      let emailResponse: Response;
+      try {
+        emailResponse = await fetch("/api/training/enrollment-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            courseTitle: course.title,
+            preferredDate: selectedDate,
+            participants: Number(participants),
+            name,
+            email,
+            phone,
+            additionalInfo,
+          }),
+        });
+      } catch (emailError) {
+        console.error(
+          "Enrollment request was recorded, but the notification email failed.",
+          emailError,
+        );
+        setDeliveryWarning(
+          `Your request was recorded, but we could not email the training team at ${trainingEnrollmentRecipient}.`,
+        );
+        return;
+      }
+
+      if (!emailResponse.ok) {
+        const reason =
+          emailResponse.status === 503
+            ? "Email delivery is not configured yet."
+            : "The email provider could not deliver the notification.";
+        setDeliveryWarning(
+          `Your request was recorded, but the training team at ${trainingEnrollmentRecipient} was not notified. ${reason}`,
+        );
+        return;
+      }
+
       setMessage(
-        `Your email app should open with the enrollment request addressed to ${contactEmail}.`
+        `Your enrollment request was sent to ${trainingEnrollmentRecipient}.`,
       );
-      const subject = `Barista Training Enrollment - ${course.title}`;
-      window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(requestDetails)}`;
     } catch (error) {
       setSubmitError(
         error instanceof Error
@@ -293,6 +329,11 @@ export function TrainingEnrollmentPage({ courseId }: { courseId: string }) {
                     {message ? (
                       <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">
                         {message}
+                      </p>
+                    ) : null}
+                    {deliveryWarning ? (
+                      <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                        {deliveryWarning}
                       </p>
                     ) : null}
 

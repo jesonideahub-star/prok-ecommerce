@@ -13,6 +13,7 @@ type Product = {
   id: string;
   name: string;
   slug: string;
+  brand_id: string | null;
   category: string;
   flavour_tab: string | null;
   groups: number | null;
@@ -23,6 +24,11 @@ type Product = {
   stock: number;
   status: string;
   image_src: string | null;
+};
+
+type BrandOption = {
+  id: string;
+  name: string;
 };
 
 type ProductCategory = "espresso_machine" | "grinder" | "coffee" | "flavour";
@@ -134,6 +140,9 @@ function productBrandValue(product: Product) {
 
 function canonicalBrandName(name: string) {
   const normalizedName = name.trim().replace(/\s+/g, " ").toLowerCase();
+  if (/^eureka(?:\s+1920)?$/.test(normalizedName)) {
+    return "Eureka 1920";
+  }
   if (normalizedName === "puly caff" || normalizedName === "pulycaff") {
     return pulyCaffBrand;
   }
@@ -142,6 +151,31 @@ function canonicalBrandName(name: string) {
   }
   if (normalizedName === "doge") return "Doge";
   return name.trim();
+}
+
+function uniqueBrandOptions(brands: BrandOption[]) {
+  const options = new Map<
+    string,
+    { brand: BrandOption; hasCanonicalName: boolean }
+  >();
+
+  for (const brand of brands) {
+    const name = canonicalBrandName(brand.name);
+    const key = name.toLowerCase();
+    const hasCanonicalName = brand.name.trim().toLowerCase() === key;
+    const current = options.get(key);
+
+    if (!current || (hasCanonicalName && !current.hasCanonicalName)) {
+      options.set(key, {
+        brand: { id: brand.id, name },
+        hasCanonicalName,
+      });
+    }
+  }
+
+  return [...options.values()]
+    .map(({ brand }) => brand)
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
 
 const currency = new Intl.NumberFormat("en-PH", {
@@ -167,8 +201,20 @@ export function ProductsPage({
 }) {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
+  const [brandRecords, setBrandRecords] = useState<BrandOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [brandAssignmentProductId, setBrandAssignmentProductId] = useState<
+    string | null
+  >(null);
+  const [selectedBrandId, setSelectedBrandId] = useState("");
+  const [savingBrandId, setSavingBrandId] = useState<string | null>(null);
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [bulkBrandId, setBulkBrandId] = useState("");
+  const [assigningBulkBrand, setAssigningBulkBrand] = useState(false);
+  const [notice, setNotice] = useState("");
   const categoryFilter = selectedProductCategory(initialCategory);
   const brandFilter = initialBrand ? canonicalBrandName(initialBrand) : "all";
   const useFilter: ProductUseFilter =
@@ -213,19 +259,38 @@ export function ProductsPage({
             productBrandValue(product) === brandFilter &&
             (useFilter === "all" || productMatchesUse(product, useFilter))
         );
+  const visibleUnassignedProducts = visibleProducts.filter(
+    (product) => !product.brand_id,
+  );
+  const selectedVisibleUnassignedProducts = visibleUnassignedProducts.filter(
+    (product) => selectedProductIds.has(product.id),
+  );
+  const allVisibleUnassignedSelected =
+    visibleUnassignedProducts.length > 0 &&
+    visibleUnassignedProducts.every((product) =>
+      selectedProductIds.has(product.id),
+    );
 
   useEffect(() => {
     let active = true;
 
     async function loadProducts() {
       try {
-        const { data, error: loadError } = await createClient()
-          .from("products")
-          .select("id, name, slug, category, flavour_tab, groups, uses, price, sale_price, stock, status, image_src, brands(name)")
-          .order("name", { ascending: true });
+        const supabase = createClient();
+        const [productsResult, brandsResult] = await Promise.all([
+          supabase
+            .from("products")
+            .select("id, name, slug, brand_id, category, flavour_tab, groups, uses, price, sale_price, stock, status, image_src, brands(name)")
+            .order("name", { ascending: true }),
+          supabase.from("brands").select("id, name").order("name"),
+        ]);
 
-        if (loadError) throw loadError;
-        if (active) setProducts((data ?? []) as Product[]);
+        if (productsResult.error) throw productsResult.error;
+        if (brandsResult.error) throw brandsResult.error;
+        if (active) {
+          setProducts((productsResult.data ?? []) as Product[]);
+          setBrandRecords(uniqueBrandOptions(brandsResult.data ?? []));
+        }
       } catch (loadError) {
         if (active) {
           setError(
@@ -250,6 +315,9 @@ export function ProductsPage({
     nextBrand: string,
     nextUse: ProductUseFilter
   ) {
+    setSelectedProductIds(new Set());
+    setBulkBrandId("");
+    setNotice("");
     const params = new URLSearchParams();
     if (nextCategory !== "all") params.set("category", nextCategory);
     if (nextBrand !== "all") params.set("brand", nextBrand);
@@ -271,6 +339,144 @@ export function ProductsPage({
     );
   }
 
+  function toggleProductSelection(productId: string) {
+    setSelectedProductIds((current) => {
+      const next = new Set(current);
+      if (next.has(productId)) next.delete(productId);
+      else next.add(productId);
+      return next;
+    });
+  }
+
+  function toggleAllVisibleUnassignedProducts() {
+    setSelectedProductIds((current) => {
+      const next = new Set(current);
+      if (allVisibleUnassignedSelected) {
+        visibleUnassignedProducts.forEach((product) => next.delete(product.id));
+      } else {
+        visibleUnassignedProducts.forEach((product) => next.add(product.id));
+      }
+      return next;
+    });
+  }
+
+  async function assignBrand(product: Product) {
+    if (!selectedBrandId || savingBrandId) return;
+    const selectedBrand = brandRecords.find(
+      (brand) => brand.id === selectedBrandId
+    );
+    if (!selectedBrand) {
+      setError("Choose a brand before inserting it.");
+      return;
+    }
+
+    setSavingBrandId(product.id);
+    setError("");
+    try {
+      const { error: updateError } = await createClient()
+        .from("products")
+        .update({ brand_id: selectedBrand.id })
+        .eq("id", product.id);
+
+      if (updateError) throw updateError;
+
+      setProducts((current) =>
+        current.map((item) =>
+          item.id === product.id
+            ? {
+                ...item,
+                brand_id: selectedBrand.id,
+                brands: { name: selectedBrand.name },
+              }
+            : item
+        )
+      );
+      setSelectedProductIds((current) => {
+        const next = new Set(current);
+        next.delete(product.id);
+        return next;
+      });
+      setBrandAssignmentProductId(null);
+      setSelectedBrandId("");
+    } catch (assignError) {
+      setError(
+        assignError instanceof Error
+          ? assignError.message
+          : `Unable to assign a brand to ${product.name}.`
+      );
+    } finally {
+      setSavingBrandId(null);
+    }
+  }
+
+  async function assignBrandToSelectedProducts() {
+    if (!bulkBrandId || assigningBulkBrand) return;
+    const selectedBrand = brandRecords.find(
+      (brand) => brand.id === bulkBrandId,
+    );
+    if (!selectedBrand) {
+      setError("Choose a brand before inserting it.");
+      return;
+    }
+
+    const productIds = selectedVisibleUnassignedProducts.map(
+      (product) => product.id,
+    );
+    if (!productIds.length) return;
+
+    setAssigningBulkBrand(true);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: updateError } = await createClient()
+        .from("products")
+        .update({ brand_id: selectedBrand.id })
+        .in("id", productIds)
+        .is("brand_id", null)
+        .select("id");
+
+      if (updateError) throw updateError;
+
+      const updatedIds = new Set((data ?? []).map((product) => product.id));
+      if (updatedIds.size === 0) {
+        throw new Error(
+          "No selected products were updated. Reload the product list and try again.",
+        );
+      }
+
+      setProducts((current) =>
+        current.map((product) =>
+          updatedIds.has(product.id)
+            ? {
+                ...product,
+                brand_id: selectedBrand.id,
+                brands: { name: selectedBrand.name },
+              }
+            : product,
+        ),
+      );
+      setSelectedProductIds((current) => {
+        const next = new Set(current);
+        productIds.forEach((productId) => next.delete(productId));
+        return next;
+      });
+      setBulkBrandId("");
+      setNotice(
+        updatedIds.size === productIds.length
+          ? `Added ${selectedBrand.name} to ${updatedIds.size} products.`
+          : `Added ${selectedBrand.name} to ${updatedIds.size} products. Some selected products were already assigned a brand and were skipped.`,
+      );
+    } catch (assignError) {
+      setError(
+        assignError instanceof Error
+          ? assignError.message
+          : "Unable to assign the selected brand to these products.",
+      );
+    } finally {
+      setAssigningBulkBrand(false);
+    }
+  }
+
   async function deleteProduct() {
     if (!deleteTarget || deleting) return;
     setDeleting(true);
@@ -287,6 +493,11 @@ export function ProductsPage({
       setProducts((current) =>
         current.filter((product) => product.id !== deleteTarget.id)
       );
+      setSelectedProductIds((current) => {
+        const next = new Set(current);
+        next.delete(deleteTarget.id);
+        return next;
+      });
       updateProductFilters(categoryFilter, "all", useFilter);
       setDeleteTarget(null);
     } catch (deleteError) {
@@ -326,6 +537,11 @@ export function ProductsPage({
       {error ? (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
+          {notice}
         </p>
       ) : null}
 
@@ -528,10 +744,84 @@ export function ProductsPage({
         </div>
       ) : null}
 
+      {visibleUnassignedProducts.length > 0 ? (
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-[#eadfce] bg-white p-3">
+          <button
+            type="button"
+            className="text-sm font-medium text-[#9b1020] hover:underline"
+            disabled={assigningBulkBrand}
+            onClick={toggleAllVisibleUnassignedProducts}
+          >
+            {allVisibleUnassignedSelected
+              ? "Clear visible selection"
+              : `Select all ${visibleUnassignedProducts.length} unassigned`}
+          </button>
+          <span className="text-sm text-zinc-500">
+            {selectedVisibleUnassignedProducts.length} selected
+          </span>
+          {selectedVisibleUnassignedProducts.length > 0 &&
+          brandRecords.length > 0 ? (
+            <>
+              <select
+                aria-label="Choose brand for selected products"
+                className="h-9 rounded-md border border-[#eadfce] bg-white px-3 text-sm text-[#2b2118]"
+                disabled={assigningBulkBrand}
+                onChange={(event) => setBulkBrandId(event.target.value)}
+                value={bulkBrandId}
+              >
+                <option value="">Select brand</option>
+                {brandRecords.map((brand) => (
+                  <option key={brand.id} value={brand.id}>
+                    {brand.name}
+                  </option>
+                ))}
+              </select>
+              <Button
+                disabled={!bulkBrandId || assigningBulkBrand}
+                onClick={() => void assignBrandToSelectedProducts()}
+                type="button"
+              >
+                {assigningBulkBrand ? "Inserting..." : "Insert brand"}
+              </Button>
+              <button
+                type="button"
+                className="text-sm text-zinc-500 hover:underline"
+                disabled={assigningBulkBrand}
+                onClick={() => {
+                  setSelectedProductIds(new Set());
+                  setBulkBrandId("");
+                }}
+              >
+                Clear
+              </button>
+            </>
+          ) : null}
+          {selectedVisibleUnassignedProducts.length > 0 &&
+          brandRecords.length === 0 ? (
+            <span className="text-sm text-zinc-500">
+              No brands are available.{" "}
+              <Link className="text-[#d0122d] hover:underline" href="/admin/brands">
+                Add a brand
+              </Link>
+            </span>
+          ) : null}
+        </section>
+      ) : null}
+
       <div className="overflow-x-auto rounded-xl border border-[#eadfce] bg-white">
-        <table className="w-full min-w-[880px] text-left text-sm">
+        <table className="w-full min-w-[920px] text-left text-sm">
           <thead className="bg-[#faf6ef] text-[#9b1020]">
             <tr>
+              <th className="px-3 py-3 font-medium">
+                <input
+                  type="checkbox"
+                  aria-label="Select all unassigned visible products"
+                  checked={allVisibleUnassignedSelected}
+                  disabled={visibleUnassignedProducts.length === 0}
+                  onChange={toggleAllVisibleUnassignedProducts}
+                  className="size-4 accent-[#d0122d]"
+                />
+              </th>
               <th className="px-4 py-3 font-medium">Product</th>
               <th className="px-4 py-3 font-medium">Brand</th>
               <th className="px-4 py-3 font-medium">Category</th>
@@ -544,6 +834,18 @@ export function ProductsPage({
           <tbody>
             {visibleProducts.map((product) => (
               <tr key={product.id} className="border-t border-[#eadfce]">
+                <td className="px-3 py-3">
+                  {!product.brand_id ? (
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${product.name} for brand assignment`}
+                      checked={selectedProductIds.has(product.id)}
+                      disabled={assigningBulkBrand || savingBrandId !== null}
+                      onChange={() => toggleProductSelection(product.id)}
+                      className="size-4 accent-[#d0122d]"
+                    />
+                  ) : null}
+                </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
                     <AdminThumb src={product.image_src} alt={product.name} />
@@ -614,6 +916,77 @@ export function ProductsPage({
                   >
                     Edit
                   </Link>
+                  {!product.brand_id ? (
+                    brandAssignmentProductId === product.id ? (
+                      <span className="mr-3 inline-flex flex-wrap items-center gap-2">
+                        {brandRecords.length > 0 ? (
+                          <>
+                            <select
+                              aria-label={`Select brand for ${product.name}`}
+                              className="h-8 rounded-md border border-[#eadfce] bg-white px-2 text-xs text-[#2b2118]"
+                              disabled={savingBrandId !== null}
+                              onChange={(event) =>
+                                setSelectedBrandId(event.target.value)
+                              }
+                              value={selectedBrandId}
+                            >
+                              <option value="">Select brand</option>
+                              {brandRecords.map((brand) => (
+                                <option key={brand.id} value={brand.id}>
+                                  {brand.name}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              className="text-[#d0122d] hover:underline disabled:opacity-50"
+                              disabled={
+                                !selectedBrandId || savingBrandId !== null
+                              }
+                              onClick={() => void assignBrand(product)}
+                            >
+                              {savingBrandId === product.id
+                                ? "Inserting…"
+                                : "Insert"}
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-xs text-zinc-500">
+                            No brands available.{" "}
+                            <Link
+                              className="text-[#d0122d] hover:underline"
+                              href="/admin/brands"
+                            >
+                              Add a brand
+                            </Link>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          className="text-zinc-500 hover:underline"
+                          disabled={savingBrandId !== null}
+                          onClick={() => {
+                            setBrandAssignmentProductId(null);
+                            setSelectedBrandId("");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="mr-3 text-[#d0122d] hover:underline"
+                        onClick={() => {
+                          setError("");
+                          setBrandAssignmentProductId(product.id);
+                          setSelectedBrandId("");
+                        }}
+                      >
+                        Add brand
+                      </button>
+                    )
+                  ) : null}
                   <button
                     type="button"
                     className="text-red-700 hover:underline disabled:opacity-50"
@@ -627,7 +1000,7 @@ export function ProductsPage({
             ))}
             {!loading && visibleProducts.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-zinc-400">
+                <td colSpan={8} className="px-4 py-8 text-center text-zinc-400">
                   {brandFilter !== "all"
                     ? `No products found for ${brandFilter}${
                         useFilter !== "all"
@@ -644,7 +1017,7 @@ export function ProductsPage({
             ) : null}
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={8} className="px-4 py-8 text-center text-zinc-500">
                   Loading products…
                 </td>
               </tr>
