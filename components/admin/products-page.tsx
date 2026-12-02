@@ -250,12 +250,20 @@ export function ProductsPage({
           <h1 className="font-serif text-3xl text-[#2b2118]">{pageTitle}</h1>
           <p className="mt-1 text-sm text-zinc-500">{pageDescription}</p>
         </div>
-        <Link
-          href="/admin/products/new"
-          className="inline-flex h-9 items-center rounded-lg bg-[#d0122d] px-4 text-sm font-medium text-white transition hover:bg-[#a91020]"
-        >
-          Add product
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/admin/products/bulk-upload"
+            className="inline-flex h-9 items-center rounded-lg border border-[#d0122d] bg-white px-4 text-sm font-medium text-[#a91020] transition hover:bg-[#fff3f4]"
+          >
+            Upload multiple
+          </Link>
+          <Link
+            href="/admin/products/new"
+            className="inline-flex h-9 items-center rounded-lg bg-[#d0122d] px-4 text-sm font-medium text-white transition hover:bg-[#a91020]"
+          >
+            Add product
+          </Link>
+        </div>
       </header>
 
       {error ? (
