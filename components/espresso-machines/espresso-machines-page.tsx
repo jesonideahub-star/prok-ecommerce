@@ -31,19 +31,11 @@ type MachineProduct = {
   src: string;
   path: string;
   slug?: string;
-  contentTag?: string;
   groups?: number;
   uses?: readonly string[];
 };
 
 const imageExtensions = /\.(avif|gif|jpe?g|png|webp)$/i;
-const cafeBucket = "Cafe";
-const restaurantBucket = "Restaurant";
-const hotelBucket = "Hotel";
-const homeBucket = "Home";
-const officeBucket = "Office";
-const nonEspressoMachineKeywords =
-  /\b(grinder|grinding|mill|tamper|accessor(?:y|ies)|clean(?:er|ing)?|brush|knockbox|on[\s_-]*demand|atom|mignon|firenze|helios?|libra|disko)\b/i;
 const espressoMachineBrandNames = [
   "Casadio",
   "Didiesse",
@@ -51,7 +43,6 @@ const espressoMachineBrandNames = [
   "La Nuova Era",
   "Slayer",
 ] as const;
-const useEspressoMachineBrands = new Set<string>(espressoMachineBrandNames);
 const espressoMachineBrandAliases: Record<string, string> = {
   dediese: "Didiesse",
   didiese: "Didiesse",
@@ -67,14 +58,6 @@ function canonicalMachineBrandName(name: string) {
   );
 }
 
-function isEspressoMachineProduct(name: string, brand: string) {
-  return (
-    brand !== "Eureka 1920" &&
-    !nonEspressoMachineKeywords.test(name) &&
-    !normalizeFilename(name).includes("ondemand")
-  );
-}
-
 function normalizeFilename(filename: string) {
   return filename
     .replace(imageExtensions, "")
@@ -82,29 +65,6 @@ function normalizeFilename(filename: string) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]/g, "");
-}
-
-function normalizeContentTag(tag?: string) {
-  return tag?.trim().replace(/^W\//i, "").replace(/^["']|["']$/g, "") || undefined;
-}
-
-function brandDisplayName(folder: string) {
-  if (folder.trim().toLowerCase() === "la nuova") return "La Nuova Era";
-  return folder
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
-}
-
-function groupCountFromPath(path: string) {
-  const folder = path.match(
-    /(?:^|\/)(single(?:\s+group)?|double(?:\s+group)?|[123]\s*(?:groups?|gr))(?=\/|$)/i
-  )?.[1]?.toLowerCase();
-
-  if (folder?.startsWith("single")) return 1;
-  if (folder?.startsWith("double")) return 2;
-  return folder ? Number(folder.match(/[123]/)?.[0]) : undefined;
 }
 
 function inferMachineBrand(path: string) {
@@ -117,68 +77,6 @@ function inferMachineBrand(path: string) {
   }
   if (/\beureka\b/.test(normalizedPath)) return "Eureka 1920";
   return undefined;
-}
-
-function productDisplayName(filename: string) {
-  return filename
-    .replace(imageExtensions, "")
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-const machineViewTokens = new Set([
-  "back",
-  "backleft",
-  "backright",
-  "detail",
-  "fr",
-  "front",
-  "frontleft",
-  "frontright",
-  "left",
-  "rear",
-  "right",
-  "side",
-]);
-
-function machineProductName(name: string) {
-  const withoutViewSuffix = name
-    .replace(/\s+(?:LAT\s+(?:DX|SX)|TREQUA|FR)\s*$/i, "")
-    .trim();
-
-  return withoutViewSuffix
-    .split(/\s+/)
-    .filter((token) => !machineViewTokens.has(token.toLowerCase()))
-    .join(" ");
-}
-
-function machineViewPriority(name: string) {
-  const tokens = name.toLowerCase().split(/\s+/);
-  if (tokens.includes("front") || tokens.includes("fr")) return 0;
-  if (tokens.includes("frontleft") || tokens.includes("frontright")) return 1;
-  if (/\s+(?:lat\s+(?:dx|sx)|trequa)$/i.test(name)) return 3;
-  if (!tokens.some((token) => machineViewTokens.has(token))) return 2;
-  return 3;
-}
-
-function groupMachineViews(products: MachineProduct[]) {
-  const grouped = new Map<string, MachineProduct>();
-
-  for (const product of products) {
-    const name = machineProductName(product.name);
-    const key = `${normalizeFilename(product.brand)}:${normalizeFilename(name)}`;
-    const existing = grouped.get(key);
-
-    if (
-      !existing ||
-      machineViewPriority(product.name) < machineViewPriority(existing.name)
-    ) {
-      grouped.set(key, { ...product, name });
-    }
-  }
-
-  return [...grouped.values()];
 }
 
 async function loadMachineProducts(): Promise<MachineProduct[]> {
@@ -219,70 +117,6 @@ async function loadMachineProducts(): Promise<MachineProduct[]> {
       uses: product.uses ?? undefined,
     };
   });
-}
-
-async function loadUseProducts(bucketName: string): Promise<MachineProduct[]> {
-  const bucket = createClient().storage.from(bucketName);
-
-  async function listDirectory(path: string) {
-    const entries = [];
-    const limit = 1000;
-
-    for (let offset = 0; ; offset += limit) {
-      const { data, error } = await bucket.list(path, {
-        limit,
-        offset,
-        sortBy: { column: "name", order: "asc" },
-      });
-
-      if (error) throw error;
-      entries.push(...(data ?? []));
-      if (!data || data.length < limit) break;
-    }
-
-    return entries;
-  }
-
-  async function walk(path: string): Promise<MachineProduct[]> {
-    const entries = await listDirectory(path);
-    const products: MachineProduct[] = [];
-
-    for (const entry of entries) {
-      const entryPath = path ? `${path}/${entry.name}` : entry.name;
-      if (entry.id === null) {
-        products.push(...(await walk(entryPath)));
-        continue;
-      }
-
-      if (!imageExtensions.test(entry.name)) continue;
-
-      const nameGroup = `${entryPath} ${entry.name}`.match(
-        /(?:^|[\s/_-])([123])\s*(?:groups?|gr)\b/i
-      )?.[1];
-      const parentDirectory = path.split("/").filter(Boolean).at(-1);
-      const brand =
-        inferMachineBrand(entryPath) ??
-        (parentDirectory ? brandDisplayName(parentDirectory) : "Other");
-      if (!useEspressoMachineBrands.has(brand)) continue;
-      const name = productDisplayName(entry.name);
-      if (!isEspressoMachineProduct(name, brand)) continue;
-
-      products.push({
-        name,
-        brand,
-        path: entryPath,
-        src: bucket.getPublicUrl(entryPath).data.publicUrl,
-        contentTag: normalizeContentTag(entry.metadata?.eTag),
-        groups: groupCountFromPath(entryPath) ?? (nameGroup ? Number(nameGroup) : undefined),
-      });
-    }
-
-    return products;
-  }
-
-  return groupMachineViews(await walk("")).sort(
-    (a, b) => a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name)
-  );
 }
 
 function catalogHref({
@@ -330,29 +164,20 @@ export function EspressoMachinesPage({
   const [sort, setSort] = useState<SortKey>("default");
   const [view, setView] = useState<ViewMode>("grid");
   const [machineProducts, setMachineProducts] = useState<MachineProduct[]>([]);
-  const [useProducts, setUseProducts] = useState<MachineProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isLoadingUseProducts, setIsLoadingUseProducts] = useState(false);
-  const [useProductsLoadError, setUseProductsLoadError] = useState<string | null>(null);
   const router = useRouter();
   const groupCount =
     group === "1" || group === "2" || group === "3"
       ? Number(group)
       : undefined;
-  const useBucket =
-    use === "cafe"
-      ? cafeBucket
-      : use === "restaurant"
-        ? restaurantBucket
-        : use === "hotel"
-          ? hotelBucket
-          : use === "home"
-            ? homeBucket
-            : use === "office"
-              ? officeBucket
-          : undefined;
-  const productsForFilters = useBucket ? useProducts : machineProducts;
+  const productsForFilters = useMemo(
+    () =>
+      use
+        ? machineProducts.filter((item) => item.uses?.includes(use))
+        : machineProducts,
+    [machineProducts, use]
+  );
   const brandFilters = useMemo(
     () => {
       const brandNames = new Set(
@@ -360,7 +185,7 @@ export function EspressoMachinesPage({
           .map((item) => canonicalMachineBrandName(item.brand))
           .filter((name) => name !== "Other")
       );
-      if (!useBucket) {
+      if (!use) {
         espressoMachineBrandNames.forEach((name) => brandNames.add(name));
       }
 
@@ -368,7 +193,7 @@ export function EspressoMachinesPage({
         .sort((a, b) => a.localeCompare(b))
         .map((label) => ({ label, slug: brandSlug(label) }));
     },
-    [productsForFilters, useBucket]
+    [productsForFilters, use]
   );
   const activeBrand = brandFilters.find((item) => item.slug === brand)?.slug;
   const useLabel = use ? espressoUseLabels[use] : undefined;
@@ -400,42 +225,8 @@ export function EspressoMachinesPage({
     };
   }, []);
 
-  useEffect(() => {
-    const bucketName = useBucket ?? "";
-    if (!bucketName) return;
-
-    let active = true;
-    const selectedUseLabel = useLabel ?? brandDisplayName(bucketName);
-
-    async function loadForUse() {
-      try {
-        setIsLoadingUseProducts(true);
-        setUseProductsLoadError(null);
-        setUseProducts([]);
-        const products = await loadUseProducts(bucketName);
-        if (active) setUseProducts(products);
-      } catch (error) {
-        console.error(`Unable to load ${selectedUseLabel.toLowerCase()} machines from the ${bucketName} bucket.`, error);
-        if (active) {
-          setUseProductsLoadError(
-            `${selectedUseLabel} machines could not be loaded from the ${bucketName} product library. Please try again later.`
-          );
-        }
-      } finally {
-        if (active) setIsLoadingUseProducts(false);
-      }
-    }
-
-    void loadForUse();
-    return () => {
-      active = false;
-    };
-  }, [useBucket, useLabel]);
-
   const items = useMemo(() => {
-    const products = useBucket ? useProducts : machineProducts;
-    const next = products.filter((item) => {
-      if (!useBucket && use && item.uses && !item.uses.includes(use)) return false;
+    const next = productsForFilters.filter((item) => {
       if (groupCount && item.groups !== groupCount) return false;
       if (activeBrand && brandSlug(item.brand) !== activeBrand) return false;
       return true;
@@ -444,10 +235,10 @@ export function EspressoMachinesPage({
     if (sort === "az") next.sort((a, b) => a.name.localeCompare(b.name));
     if (sort === "za") next.sort((a, b) => b.name.localeCompare(a.name));
     return next;
-  }, [activeBrand, groupCount, machineProducts, sort, use, useBucket, useProducts]);
+  }, [activeBrand, groupCount, productsForFilters, sort]);
 
-  const currentIsLoading = useBucket ? isLoadingUseProducts : isLoading;
-  const currentLoadError = useBucket ? useProductsLoadError : loadError;
+  const currentIsLoading = isLoading;
+  const currentLoadError = loadError;
 
   function updateFilters(next: { use?: string; group?: string; brand?: string }) {
     router.push(catalogHref(next));
@@ -660,7 +451,7 @@ export function EspressoMachinesPage({
 
             {currentIsLoading ? (
               <p role="status" className="rounded-xl border border-[#FCE4E7] bg-white p-5 text-sm text-[#645b5b]">
-                {useBucket ? `Loading ${useLabel?.toLowerCase()} machines…` : "Loading espresso machines…"}
+                {useLabel ? `Loading ${useLabel.toLowerCase()} machines…` : "Loading espresso machines…"}
               </p>
             ) : currentLoadError ? (
               <p role="alert" className="rounded-xl border border-[#f1b8c0] bg-white p-5 text-sm text-[#8f1927]">
@@ -733,11 +524,11 @@ export function EspressoMachinesPage({
               </div>
             ) : (
               <p className="rounded-xl border border-[#FCE4E7] bg-white p-5 text-sm text-[#645b5b]">
-                {(useBucket ? useProducts : machineProducts).length
+                {productsForFilters.length
                   ? "No espresso machines match these filters."
-                  : useBucket
-                    ? `No espresso machine images were found in the ${useBucket} product library.`
-                    : "No espresso machines were found in the product library."}
+                  : useLabel
+                    ? `No espresso machines are currently listed for ${useLabel}.`
+                    : "No espresso machines were found in the product catalog."}
               </p>
             )}
           </div>

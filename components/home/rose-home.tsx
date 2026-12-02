@@ -92,6 +92,16 @@ const categories = [
   { slug: "audience-cafe", title: "Café", body: "Premium coffee blends.", href: "/coffee", icon: Coffee },
 ] as const;
 
+function homepageCategoryHref(href: string) {
+  const [routeAndQuery] = href.split("#", 1);
+  if (!routeAndQuery.startsWith("/espresso-machines?")) return href;
+
+  const query = routeAndQuery.slice("/espresso-machines?".length);
+  return new URLSearchParams(query).has("use")
+    ? `${routeAndQuery}#machine-products`
+    : href;
+}
+
 const trust = [
   { icon: Diamond, title: "Premium Brands", body: "Trusted worldwide" },
   { icon: Truck, title: "Fast Delivery", body: "Across the Philippines" },
@@ -601,7 +611,7 @@ export function RoseHome() {
         ...item,
         title: section?.title || item.title,
         body: section?.description || item.body,
-        href: section?.button_href || item.href,
+        href: homepageCategoryHref(section?.button_href || item.href),
         src: section?.image_src || null,
         buttonLabel: section?.button_label || "Explore",
         enabled: section?.enabled !== false,
