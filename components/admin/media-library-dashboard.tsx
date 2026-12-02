@@ -11,6 +11,7 @@ import {
 import {
   Check,
   Clock3,
+  Download,
   FileImage,
   Folder,
   FolderOpen,
@@ -26,6 +27,7 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
+import { zip } from "fflate";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -80,6 +82,30 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function uniqueArchiveName(fileName: string, usedNames: Set<string>) {
+  const baseName =
+    fileName
+      .replace(/\\/g, "/")
+      .split("/")
+      .pop()
+      ?.replace(/[\u0000-\u001f]/g, "_")
+      .trim() || "image";
+  const extensionIndex = baseName.lastIndexOf(".");
+  const stem =
+    extensionIndex > 0 ? baseName.slice(0, extensionIndex) : baseName;
+  const extension =
+    extensionIndex > 0 ? baseName.slice(extensionIndex) : "";
+  let candidate = baseName;
+  let duplicateIndex = 2;
+
+  while (usedNames.has(candidate.toLowerCase())) {
+    candidate = `${stem} (${duplicateIndex})${extension}`;
+    duplicateIndex += 1;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+
 function MiniTrend({ color }: { color: string }) {
   return (
     <svg
@@ -118,6 +144,8 @@ export function MediaLibraryDashboard({
   const [moveTarget, setMoveTarget] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState("");
   const [progress, setProgress] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -274,7 +302,7 @@ export function MediaLibraryDashboard({
   }
 
   async function moveSelected() {
-    if (!moveTarget || selectedIds.size === 0) return;
+    if (!moveTarget || selectedIds.size === 0 || busy || downloading) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -294,6 +322,7 @@ export function MediaLibraryDashboard({
   }
 
   async function deleteSelected() {
+    if (busy || downloading) return;
     const selected = items.filter((item) => selectedIds.has(item.id));
     if (selected.length === 0) return;
     if (!window.confirm(`Permanently delete ${selected.length} selected image(s)?`)) {
@@ -333,6 +362,66 @@ export function MediaLibraryDashboard({
     router.refresh();
   }
 
+  async function downloadSelected() {
+    const selected = items.filter((item) => selectedIds.has(item.id));
+    if (selected.length === 0 || busy || downloading) return;
+
+    setDownloading(true);
+    setError("");
+    setMessage("");
+    try {
+      const archiveFiles: Record<string, Uint8Array> = {};
+      const usedNames = new Set<string>();
+
+      for (const [index, item] of selected.entries()) {
+        setDownloadProgress(`Preparing ${index + 1} of ${selected.length}`);
+        const response = await fetch(
+          mediaUrl(mediaPublicPath(item.storage_path)),
+        );
+        if (!response.ok) {
+          throw new Error(
+            `Unable to download ${item.file_name} (HTTP ${response.status}).`,
+          );
+        }
+
+        archiveFiles[uniqueArchiveName(item.file_name, usedNames)] =
+          new Uint8Array(await response.arrayBuffer());
+      }
+
+      setDownloadProgress("Creating ZIP…");
+      const archiveBytes = await new Promise<Uint8Array<ArrayBuffer>>(
+        (resolve, reject) => {
+          zip(archiveFiles, { level: 0 }, (zipError, data) => {
+            if (zipError) reject(zipError);
+            else resolve(data);
+          });
+        },
+      );
+      const blob = new Blob([archiveBytes], { type: "application/zip" });
+      const archiveName = `prokrate-images-${new Date().toISOString().slice(0, 10)}.zip`;
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = archiveName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
+      setMessage(
+        `${selected.length} image${selected.length === 1 ? "" : "s"} downloaded as ${archiveName}.`,
+      );
+    } catch (downloadError) {
+      setError(
+        downloadError instanceof Error
+          ? downloadError.message
+          : "Unable to download the selected images.",
+      );
+    } finally {
+      setDownloading(false);
+      setDownloadProgress("");
+    }
+  }
+
   const uploadInput = (
     <input
       ref={fileInput}
@@ -341,7 +430,7 @@ export function MediaLibraryDashboard({
       multiple
       className="sr-only"
       onChange={handleFileChange}
-      disabled={busy}
+      disabled={busy || downloading}
       aria-label="Choose image files to upload"
     />
   );
@@ -694,7 +783,18 @@ export function MediaLibraryDashboard({
               type="button"
               variant="outline"
               size="sm"
-              disabled={busy || selectedIds.size === 0}
+              disabled={busy || downloading || selectedIds.size === 0}
+              onClick={() => void downloadSelected()}
+              className="border-[#f0cdd3] text-[#8a3949] hover:bg-[#fff0f2]"
+            >
+              <Download className="size-3.5" />
+              {downloading ? downloadProgress || "Preparing ZIP…" : "Download"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy || downloading || selectedIds.size === 0}
               onClick={() => void deleteSelected()}
               className="border-[#f0cdd3] text-[#b51d37] hover:bg-[#fff0f2]"
             >
@@ -709,6 +809,7 @@ export function MediaLibraryDashboard({
                 id="move-media-folder"
                 value={moveTarget}
                 onChange={(event) => setMoveTarget(event.target.value)}
+                disabled={downloading}
                 className="h-8 max-w-28 rounded-lg border border-[#ecd9dc] bg-white px-2 text-xs text-[#654c51] outline-none focus:border-[#d0122d]"
               >
                 <option value="">Move to...</option>
@@ -723,7 +824,7 @@ export function MediaLibraryDashboard({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={busy || selectedIds.size === 0 || !moveTarget}
+                disabled={busy || downloading || selectedIds.size === 0 || !moveTarget}
                 onClick={() => void moveSelected()}
                 className="border-[#f0cdd3] text-[#8a3949] hover:bg-[#fff0f2]"
               >
@@ -734,7 +835,7 @@ export function MediaLibraryDashboard({
             <Button
               type="button"
               size="sm"
-              disabled={busy}
+              disabled={busy || downloading}
               onClick={() => fileInput.current?.click()}
               className="bg-[#d0122d] text-white hover:bg-[#a91229]"
             >
@@ -751,7 +852,7 @@ export function MediaLibraryDashboard({
             <button
               type="button"
               onClick={selectVisible}
-              disabled={filteredItems.length === 0}
+              disabled={filteredItems.length === 0 || downloading}
               className="font-medium text-[#b51d37] hover:underline disabled:opacity-50"
             >
               {filteredItems.length > 0 &&
@@ -825,6 +926,7 @@ export function MediaLibraryDashboard({
                       aria-label={`${isSelected ? "Deselect" : "Select"} ${item.file_name}`}
                       aria-pressed={isSelected}
                       onClick={() => toggleSelection(item.id)}
+                      disabled={downloading}
                       className={cn(
                         "absolute top-2 right-2 flex size-5 items-center justify-center rounded border shadow-sm transition",
                         isSelected
