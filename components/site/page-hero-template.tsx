@@ -19,6 +19,9 @@ const builtInFallbackTemplateNames: Partial<Record<PageHeroSlug, string>> = {
   grinders: "Default Grinders Hero",
 };
 
+const pageHeroHeight =
+  "relative isolate h-[clamp(280px,18vw,380px)] min-h-[280px] sm:h-[clamp(340px,18vw,380px)] sm:min-h-[340px] overflow-hidden border-y";
+
 function validDestination(value: string) {
   return (
     value.startsWith("/") && !value.startsWith("//")
@@ -53,11 +56,9 @@ function HeroLayer({
           src={layer.src}
           alt={layer.alt}
           fill
-          quality={pageSlug === "flavours" ? 100 : undefined}
+          quality={100}
           sizes={
-            pageSlug === "flavours"
-              ? `(min-width: 1440px) ${Math.round(layer.width * 14.4)}px, ${layer.width}vw`
-              : "(min-width: 1280px) 25vw, 40vw"
+            `(min-width: 1440px) ${Math.round(layer.width * 14.4)}px, ${layer.width}vw`
           }
           className={
             pageSlug === "flavours" || layer.fit === "contain"
@@ -178,13 +179,7 @@ export function PageHeroTemplate({
   return (
     <section
       aria-label={`${pageSlug.replaceAll("-", " ")} hero`}
-      className={
-        pageSlug === "services"
-          ? "relative isolate min-h-[230px] overflow-hidden border-y sm:min-h-[250px]"
-          : isFlavours
-            ? "relative isolate h-[clamp(240px,17vw,340px)] min-h-[240px] overflow-hidden border-y"
-            : "relative isolate h-[clamp(240px,15vw,300px)] min-h-[240px] overflow-hidden border-y"
-      }
+      className={pageHeroHeight}
       style={{
         backgroundColor: heroContent.backgroundColor,
         borderColor: `${heroContent.accentColor}55`,
@@ -198,8 +193,8 @@ export function PageHeroTemplate({
             alt={heroContent.backgroundImageAlt}
             fill
             priority
-            quality={isFlavours ? 100 : undefined}
-            sizes={isFlavours ? "68vw" : "(min-width: 1440px) 922px, 64vw"}
+            quality={100}
+            sizes={isFlavours ? "68vw" : "64vw"}
             className={
               isFlavours
                 ? "object-contain object-right-bottom"

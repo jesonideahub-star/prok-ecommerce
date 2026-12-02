@@ -142,14 +142,14 @@ export function GrindersPage({
   return (
     <main className="flex-1 bg-[#fff6f7] text-[#292226]">
       <PageHeroTemplate pageSlug="grinders" fallback={
-        <section className="relative isolate min-h-[205px] overflow-hidden border-y border-[#f5b5c0] bg-[linear-gradient(108deg,#fff7f8_0%,#ffe4e9_53%,#f8bcc8_100%)] sm:min-h-[220px]">
+        <section className="relative isolate min-h-[280px] overflow-hidden border-y border-[#f5b5c0] bg-[linear-gradient(108deg,#fff7f8_0%,#ffe4e9_53%,#f8bcc8_100%)] sm:min-h-[340px]">
           <div className="absolute inset-0 -z-10 overflow-hidden">
             <div className="absolute -left-[10%] top-[-310px] size-[610px] rounded-full border-[26px] border-white/60" />
             <div className="absolute left-[27%] top-[-340px] size-[670px] rounded-full border-[22px] border-[#f5a1b0]/30" />
             <div className="absolute right-[-8%] bottom-[-290px] size-[580px] rounded-full border-[30px] border-white/60" />
             <div className="absolute inset-x-0 bottom-0 h-12 bg-[linear-gradient(174deg,transparent_0_30%,rgba(228,24,52,.16)_31%_43%,transparent_44%)]" />
           </div>
-          <div className="relative mx-auto flex min-h-[205px] max-w-[1440px] items-center px-5 py-5 sm:min-h-[220px] sm:px-8">
+          <div className="relative mx-auto flex min-h-[280px] max-w-[1440px] items-center px-5 py-5 sm:min-h-[340px] sm:px-8">
             <div className="relative z-10 max-w-[58%] sm:max-w-[48%]">
               <p className="text-[10px] font-bold tracking-[0.16em] text-[#dc182e] uppercase sm:text-[12px]">
                 Coffee Grinders
@@ -175,13 +175,14 @@ export function GrindersPage({
               {featuredGrinders.map((item, index) => (
                 <span
                   key={item.src}
-                  className="relative h-[70%] min-w-0 flex-1 sm:h-[82%]"
+                  className="relative h-[78%] min-w-0 flex-1 sm:h-[90%]"
                   style={{ transform: `translateY(${index % 2 ? 3 : 0}px)` }}
                 >
                   <Image
                     src={item.src}
                     alt={`${item.name} grinder`}
                     fill
+                    quality={100}
                     sizes="(min-width: 768px) 10vw, 14vw"
                     className="object-contain object-bottom drop-shadow-[0_8px_8px_rgba(74,27,30,.14)]"
                   />

@@ -307,6 +307,7 @@ export function TrainingPage() {
                 alt="Barista instructor demonstrating latte art to a training class"
                 fill
                 preload
+                quality={100}
                 sizes="(min-width: 640px) 60vw, 338px"
                 className="object-cover"
               />

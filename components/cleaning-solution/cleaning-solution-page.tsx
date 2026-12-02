@@ -185,13 +185,14 @@ export function CleaningSolutionPage() {
   return (
     <main className="flex-1 overflow-hidden bg-[#fff5f6] text-[#292226]">
       <PageHeroTemplate pageSlug="cleaning-solution" fallback={
-      <section className="relative isolate min-h-[420px] overflow-hidden bg-[linear-gradient(112deg,#fff1f3_0%,#ffe8ec_52%,#f8c5ce_100%)] md:min-h-[286px]">
+      <section className="relative isolate min-h-[420px] overflow-hidden bg-[linear-gradient(112deg,#fff1f3_0%,#ffe8ec_52%,#f8c5ce_100%)] md:min-h-[340px]">
         <div className="absolute inset-y-0 right-0 -z-20 hidden w-[57%] overflow-hidden md:block">
           <Image
             src="/images/cafe-interior.png"
             alt=""
             fill
             priority
+            quality={100}
             sizes="(min-width: 768px) 57vw, 100vw"
             className="object-cover object-center opacity-35"
           />
@@ -200,7 +201,7 @@ export function CleaningSolutionPage() {
         <div className="absolute -left-20 top-[-200px] -z-10 size-[520px] rounded-full border-[34px] border-white/30" />
         <div className="absolute bottom-[-190px] left-[28%] -z-10 size-[440px] rounded-full border-[24px] border-[#f5b0bc]/25" />
 
-        <div className="relative mx-auto flex min-h-[420px] max-w-[1440px] items-start px-5 pb-[185px] pt-9 sm:px-8 md:min-h-[286px] md:items-center md:pb-8 md:pt-8">
+        <div className="relative mx-auto flex min-h-[420px] max-w-[1440px] items-start px-5 pb-[185px] pt-9 sm:px-8 md:min-h-[340px] md:items-center md:pb-8 md:pt-8">
           <div className="relative z-20 max-w-[600px]">
             <div className="flex items-center gap-4">
               <p className="text-[11px] font-bold tracking-[0.24em] text-[#d7192d] uppercase sm:text-xs">
@@ -236,6 +237,7 @@ export function CleaningSolutionPage() {
                   alt={product.name}
                   fill
                   loading="eager"
+                  quality={100}
                   sizes="(min-width: 768px) 14vw, 22vw"
                   className="object-contain object-bottom drop-shadow-[0_10px_12px_rgba(75,28,34,.13)]"
                 />

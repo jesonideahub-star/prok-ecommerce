@@ -113,13 +113,14 @@ export function AboutPage({ content }: { content: AboutPageContent }) {
       style={{ backgroundColor: theme.pageBackground, color: theme.textColor }}
     >
       <PageHeroTemplate pageSlug="about-us" fallback={
-      <section className="relative isolate min-h-[218px] overflow-hidden border-b sm:min-h-[235px]" style={{ borderColor: theme.lineColor }}>
+      <section className="relative isolate min-h-[280px] overflow-hidden border-b sm:min-h-[340px]" style={{ borderColor: theme.lineColor }}>
         {content.hero.backgroundImage ? (
           <Image
             src={content.hero.backgroundImage}
             alt={content.hero.backgroundImageAlt}
             fill
             priority
+            quality={100}
             className="object-cover object-[62%_52%]"
             sizes="100vw"
           />
@@ -132,7 +133,7 @@ export function AboutPage({ content }: { content: AboutPageContent }) {
           }}
         />
         <div
-          className="relative mx-auto min-h-[218px] max-w-[1280px] sm:min-h-[235px]"
+          className="relative mx-auto min-h-[280px] max-w-[1280px] sm:min-h-[340px]"
           style={{ containerType: "inline-size" }}
         >
           {content.hero.canvasElements.map((layer) => (

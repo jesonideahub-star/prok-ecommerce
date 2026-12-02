@@ -87,14 +87,14 @@ export function FlavoursPage({ tab }: { tab?: string }) {
   return (
     <main className="flex-1 overflow-hidden bg-[#fff5f6] text-[#292226]">
       <PageHeroTemplate pageSlug="flavours" fallback={
-      <section className="relative isolate min-h-[230px] overflow-hidden border-y border-[#f5b5c0] bg-[linear-gradient(108deg,#fff7f8_0%,#ffe4e9_53%,#f8bcc8_100%)] sm:min-h-[240px]">
+      <section className="relative isolate min-h-[280px] overflow-hidden border-y border-[#f5b5c0] bg-[linear-gradient(108deg,#fff7f8_0%,#ffe4e9_53%,#f8bcc8_100%)] sm:min-h-[340px]">
         <div className="absolute inset-0 -z-10 overflow-hidden">
           <div className="absolute -left-[10%] top-[-310px] size-[610px] rounded-full border-[26px] border-white/60" />
           <div className="absolute left-[27%] top-[-340px] size-[670px] rounded-full border-[22px] border-[#f5a1b0]/30" />
           <div className="absolute right-[-8%] bottom-[-290px] size-[580px] rounded-full border-[30px] border-white/60" />
           <div className="absolute inset-x-0 bottom-0 h-12 bg-[linear-gradient(174deg,transparent_0_30%,rgba(228,24,52,.16)_31%_43%,transparent_44%)]" />
         </div>
-        <div className="relative mx-auto flex min-h-[230px] max-w-[1440px] items-center px-5 py-5 sm:min-h-[240px] sm:px-8">
+        <div className="relative mx-auto flex min-h-[280px] max-w-[1440px] items-center px-5 py-5 sm:min-h-[340px] sm:px-8">
           <div className="relative z-10 max-w-[54%] sm:max-w-[48%]">
             <p className="text-[10px] font-bold tracking-[0.16em] text-[#dc182e] uppercase sm:text-[12px]">
               Catcher Gourmet Flavours

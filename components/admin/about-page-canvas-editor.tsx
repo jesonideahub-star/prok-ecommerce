@@ -320,8 +320,8 @@ export function AboutPageCanvasEditor({
         </div>
         <div
           ref={canvasRef}
-          className="relative min-h-[220px] w-full overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-inner"
-          style={{ aspectRatio: "5 / 1", containerType: "inline-size" }}
+          className="relative min-h-[180px] w-full overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-inner lg:min-h-0"
+          style={{ aspectRatio: "4.1 / 1", containerType: "inline-size" }}
           onPointerMove={moveGesture}
           onPointerUp={() => { gestureRef.current = null; }}
           onPointerCancel={() => { gestureRef.current = null; }}
@@ -332,8 +332,13 @@ export function AboutPageCanvasEditor({
                 src={content.hero.backgroundImage}
                 alt={content.hero.backgroundImageAlt}
                 fill
-                className="object-cover"
-                sizes="(min-width: 1280px) 60vw, 100vw"
+                quality={100}
+                className={
+                  forceImageContain
+                    ? "object-contain object-right-bottom"
+                    : "object-cover"
+                }
+                sizes="(min-width: 1280px) 32vw, 64vw"
               />
             </div>
           ) : null}
@@ -381,13 +386,13 @@ export function AboutPageCanvasEditor({
                     src={layer.src}
                     alt={layer.alt}
                     fill
-                    quality={forceImageContain ? 100 : undefined}
+                    quality={100}
                     className={
                       forceImageContain || layer.fit === "contain"
                         ? "pointer-events-none object-contain object-bottom"
                         : "pointer-events-none object-cover"
                     }
-                    sizes="220px"
+                    sizes={`(min-width: 1280px) ${Math.round(layer.width / 2)}vw, ${layer.width}vw`}
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center bg-white/80 p-2 text-center text-xs text-zinc-600">

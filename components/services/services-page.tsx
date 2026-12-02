@@ -259,13 +259,14 @@ export function ServicesPage() {
   return (
     <main className="flex-1 overflow-hidden bg-[#fff5f4] text-[#292226]">
       <PageHeroTemplate pageSlug="services" fallback={
-      <section className="relative isolate min-h-[230px] overflow-hidden border-y border-[#f3c9c4] bg-[linear-gradient(100deg,#fffdfa_0%,#fff9f5_43%,#f8e6df_60%,#321e19_100%)] sm:min-h-[250px]">
+      <section className="relative isolate min-h-[280px] overflow-hidden border-y border-[#f3c9c4] bg-[linear-gradient(100deg,#fffdfa_0%,#fff9f5_43%,#f8e6df_60%,#321e19_100%)] sm:min-h-[340px]">
         <div className="absolute inset-y-0 right-0 w-[64%]">
           <Image
             src={servicesImages["Screenshot_10.png"] ?? servicesHeroFallback}
             alt="A barista demonstrating coffee preparation in a professional cafe"
             fill
             preload
+            quality={100}
             className="object-cover object-[62%_42%]"
             sizes="(min-width: 1024px) 64vw, 100vw"
           />
@@ -276,7 +277,7 @@ export function ServicesPage() {
             in Every Brew.
           </div>
         </div>
-        <div className="relative mx-auto flex min-h-[230px] max-w-[1440px] items-center px-5 py-6 sm:min-h-[250px] sm:px-8 lg:px-14">
+        <div className="relative mx-auto flex min-h-[280px] max-w-[1440px] items-center px-5 py-6 sm:min-h-[340px] sm:px-8 lg:px-14">
           <div className="max-w-[53%] sm:max-w-[47%]">
             <div className="flex items-center gap-3 text-[11px] font-bold tracking-wide text-[#d7192d] uppercase">
               <span>Service Center</span>

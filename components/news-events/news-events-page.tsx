@@ -104,12 +104,13 @@ export function NewsEventsPage() {
   return (
     <main className="flex-1 overflow-hidden bg-[#fff6f6]">
       <PageHeroTemplate pageSlug="news-events" fallback={
-      <section className="relative isolate h-[240px] overflow-hidden border-y border-[#ed8c99] bg-[#ffe8eb] sm:h-[320px] lg:h-[380px]">
+      <section className="relative isolate h-[280px] overflow-hidden border-y border-[#ed8c99] bg-[#ffe8eb] sm:h-[340px] lg:h-[380px]">
         <Image
           src="/images/news-events-hero.png"
           alt=""
           fill
           preload
+          quality={100}
           sizes="100vw"
           className="object-cover object-center"
         />

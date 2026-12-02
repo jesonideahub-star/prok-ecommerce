@@ -478,6 +478,7 @@ export function EspressoMachinesPage({
           alt="Professional espresso machine"
           fill
           priority
+          quality={100}
           className="z-0 object-cover object-[70%_center] sm:object-center"
           sizes="100vw"
         />
