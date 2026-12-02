@@ -876,7 +876,7 @@ export function RoseHome() {
 
       {promoSection?.enabled ? (
       <section className="mx-auto max-w-[1280px] px-4 pt-5 sm:px-6 lg:px-8">
-        <div className="relative h-[150px] overflow-hidden rounded-[10px] bg-gradient-to-r from-[#D7192D] to-[#b91427] text-white">
+        <div className="relative h-[150px] overflow-hidden rounded-[10px] bg-gradient-to-r from-[#D7192D] to-[#b91427] text-white sm:h-[170px] lg:h-[190px]">
           <div className="relative z-10 px-7 py-5 sm:px-10">
             <p className="font-serif text-xl text-[#FCE4E7] italic">{promoSection.eyebrow || "Limited Time Offer"}</p>
             <p className="mt-1 font-serif text-4xl leading-none font-semibold">{promoSection.title || "Get 20% OFF"}</p>
@@ -886,8 +886,8 @@ export function RoseHome() {
             </Link>
           </div>
           {promoSection.image_src ? (
-            <div className="absolute right-[18%] bottom-0 hidden h-full w-[260px] sm:block">
-              <Image src={promoSection.image_src} alt="" fill className="object-contain" sizes="260px" />
+            <div className="absolute right-[18%] bottom-0 hidden h-full w-[200px] sm:block sm:w-[240px] lg:w-[320px]">
+              <Image src={promoSection.image_src} alt="" fill className="object-contain" sizes="(min-width: 1024px) 320px, 240px" />
             </div>
           ) : null}
           <div className="absolute right-0 bottom-0 h-full w-[36%] bg-[linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.08))]">
