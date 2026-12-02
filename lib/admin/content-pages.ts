@@ -156,7 +156,7 @@ export const contentPages: Record<string, ContentPage> = {
       { name: "excerpt", label: "Excerpt", type: "textarea" },
       { name: "content", label: "Article content", type: "textarea" },
       { name: "href", label: "Article link", type: "text" },
-      { name: "image_src", label: "Article image", type: "image" },
+      { name: "image_src", label: "Article image", type: "database-image" },
       { name: "alt", label: "Image description", type: "text" },
       {
         name: "status",

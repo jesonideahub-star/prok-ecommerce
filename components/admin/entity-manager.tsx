@@ -20,7 +20,15 @@ import { createClient } from "@/lib/supabase/client";
 export type Field = {
   name: string;
   label: string;
-  type: "text" | "textarea" | "number" | "checkbox" | "select" | "image" | "date";
+  type:
+    | "text"
+    | "textarea"
+    | "number"
+    | "checkbox"
+    | "select"
+    | "image"
+    | "database-image"
+    | "date";
   options?: { value: string; label: string }[];
   hint?: string;
 };
@@ -500,13 +508,14 @@ function FieldControl({
       </label>
     );
   }
-  if (field.type === "image") {
+  if (field.type === "image" || field.type === "database-image") {
     return (
       <div className="md:col-span-2">
         <MediaPicker
           label={field.label}
           value={typeof value === "string" ? value : ""}
           assignedTo={assignedTo}
+          databaseImage={field.type === "database-image"}
           bucketName={assignedTo === "homepage" ? "homepage-media" : "images"}
           onChange={onChange}
           onBusyChange={onBusyChange}
