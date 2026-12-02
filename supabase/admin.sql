@@ -585,6 +585,18 @@ drop policy if exists "Admins write training" on public.training_courses;
 create policy "Admins write training" on public.training_courses
 for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
+alter table public.inquiries enable row level security;
+
+drop policy if exists "Admins read training enrollment inquiries" on public.inquiries;
+create policy "Admins read training enrollment inquiries" on public.inquiries
+for select to authenticated
+using (
+  public.is_admin()
+  and message like 'Barista training enrollment request%'
+);
+
+grant select on table public.inquiries to authenticated;
+
 grant select, insert, update, delete on table
   public.admin_users,
   public.media,

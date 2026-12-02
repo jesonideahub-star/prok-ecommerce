@@ -15,7 +15,7 @@ type TrainingCourse = {
   price: number | string | null;
 };
 
-const contactEmail = "info@prokrate.com";
+const contactEmail = "baristatraining50@gmail.com";
 
 function localDateValue() {
   const date = new Date();
@@ -107,7 +107,9 @@ export function TrainingEnrollmentPage({ courseId }: { courseId: string }) {
       if (error) throw error;
 
       form.reset();
-      setMessage("Your email app should open with the enrollment request ready to send.");
+      setMessage(
+        `Your email app should open with the enrollment request addressed to ${contactEmail}.`
+      );
       const subject = `Barista Training Enrollment - ${course.title}`;
       window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(requestDetails)}`;
     } catch (error) {

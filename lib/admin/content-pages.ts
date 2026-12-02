@@ -106,7 +106,7 @@ export const contentPages: Record<string, ContentPage> = {
     title: "Barista Training Courses",
     singularLabel: "Course",
     description:
-      "Manage the courses shown on the public Barista Training page, including each course image, description, learning outcomes, enrollment link, visibility, and display order.",
+      "Review submitted enrollment requests and manage the courses shown on the public Barista Training page.",
     labelKey: "title",
     assignedTo: "training",
     defaults: { status: "published", featured: false, sort_order: 0 },

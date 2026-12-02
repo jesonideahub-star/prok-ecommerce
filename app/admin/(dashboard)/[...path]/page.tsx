@@ -15,6 +15,7 @@ import { NavigationMenuManager } from "@/components/admin/navigation-menu-manage
 import { PageContentEditor } from "@/components/admin/page-content-editor";
 import { PageHeroTemplateManager } from "@/components/admin/page-hero-template-manager";
 import { ServicesPageManager } from "@/components/admin/services-page-manager";
+import { TrainingEnrollmentRequests } from "@/components/admin/training-enrollment-requests";
 import { TrainingImageUploader } from "@/components/admin/training-image-uploader";
 import { contentPages } from "@/lib/admin/content-pages";
 import { adminPageImageFolders } from "@/lib/admin/page-image-folders";
@@ -126,6 +127,7 @@ export default async function AdminContentPage({
   if (route === "training") {
     return (
       <div className="space-y-6">
+        <TrainingEnrollmentRequests />
         <TrainingImageUploader />
         <EntityManager key={route} {...page} />
       </div>
