@@ -24,10 +24,18 @@ const playfair = Playfair_Display({
 });
 
 const adsenseClient = getAdsenseClient();
-const siteTitle = "Prokrate | Premium Coffee Collection";
+const siteTitle = "Prokrate International | Coffee Equipment Philippines";
 const siteDescription =
-  "Commercial espresso machines, grinders, flavoring, and barista training.";
+  "Shop commercial espresso machines, grinders, specialty coffee, and barista training from Prokrate International in the Philippines.";
 const siteLogo = "/images/PITCORP.png";
+const siteIcon = "/images/pitcorp-favicon.png";
+const organizationSchema = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: siteContact.legalName,
+  url: siteContact.website,
+  logo: new URL(siteLogo, siteContact.website).toString(),
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const pathname = (await headers()).get("x-pathname") || "/";
@@ -36,12 +44,13 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteContact.website),
     title: siteTitle,
     description: siteDescription,
+    applicationName: siteContact.shortName,
     alternates: {
       canonical: pathname,
     },
     icons: {
-      icon: siteLogo,
-      apple: siteLogo,
+      icon: siteIcon,
+      apple: siteIcon,
     },
     openGraph: {
       type: "website",
@@ -83,6 +92,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col bg-[#fff6ee]">
         {children}
+        <Script
+          id="organization-schema"
+          type="application/ld+json"
+          strategy="beforeInteractive"
+        >
+          {JSON.stringify(organizationSchema)}
+        </Script>
         <Script id="consent-boot" strategy="beforeInteractive">
           {consentBootScript}
         </Script>

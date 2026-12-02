@@ -1137,6 +1137,6 @@ export const siteContact = {
   shortName: "Prokrate",
   address: "Unit 112 GF Goldwin Bldg., Quirino Avenue, Davao City, Philippines",
   phones: ["082-322 3478", "0917 703 1653"],
-  website: "https://prokrate.com.ph",
-  domain: "prokrate.com.ph",
+  website: "https://www.prokrate.com.ph",
+  domain: "www.prokrate.com.ph",
 } as const;

@@ -20,7 +20,7 @@ function renderText(text: string) {
     const match = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (!match) return <span key={index}>{part}</span>;
     const href = match[2];
-    const safe = href.startsWith("/") || href.startsWith("https://prokrate.com.ph");
+    const safe = isSafeChatHref(href);
     if (!safe) return <span key={index}>{match[1]}</span>;
     return (
       <a
@@ -32,6 +32,20 @@ function renderText(text: string) {
       </a>
     );
   });
+}
+
+function isSafeChatHref(href: string) {
+  if (href.startsWith("/") && !href.startsWith("//")) return true;
+
+  try {
+    const url = new URL(href);
+    return (
+      url.protocol === "https:" &&
+      ["prokrate.com.ph", "www.prokrate.com.ph"].includes(url.hostname)
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function SiteChat() {
