@@ -20,7 +20,7 @@ function renderText(text: string) {
     const match = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (!match) return <span key={index}>{part}</span>;
     const href = match[2];
-    const safe = href.startsWith("/") || href.startsWith("https://www.prokrate.com");
+    const safe = href.startsWith("/") || href.startsWith("https://prokrate.com.ph");
     if (!safe) return <span key={index}>{match[1]}</span>;
     return (
       <a

@@ -300,7 +300,10 @@ export function TrainingImageUploader() {
     return (data ?? []) as CourseImageReference[];
   }
 
-  async function setBarista101Image(item: TrainingMedia) {
+  async function setCourseImage(
+    item: TrainingMedia,
+    courseTitle: "Barista 101" | "Barista 102"
+  ) {
     if (busy) return;
 
     setBusy(true);
@@ -313,20 +316,20 @@ export function TrainingImageUploader() {
       const { data, error: updateError } = await supabase
         .from("training_courses")
         .update({ image_src: imageUrl })
-        .eq("title", "Barista 101")
+        .eq("title", courseTitle)
         .select("id");
 
       if (updateError) throw updateError;
       if (!data?.length) {
-        throw new Error('No "Barista 101" course was found to update.');
+        throw new Error(`No "${courseTitle}" course was found to update.`);
       }
 
-      setMessage(`${displayName(item.name)} is now the Barista 101 course image.`);
+      setMessage(`${displayName(item.name)} is now the ${courseTitle} course image.`);
     } catch (updateError) {
       setError(
         updateError instanceof Error
           ? updateError.message
-          : "Unable to set the Barista 101 course image."
+          : `Unable to set the ${courseTitle} course image.`
       );
     } finally {
       setBusy(false);
@@ -625,9 +628,18 @@ export function TrainingImageUploader() {
                                 size="sm"
                                 variant="outline"
                                 disabled={busy}
-                                onClick={() => void setBarista101Image(item)}
+                                onClick={() => void setCourseImage(item, "Barista 101")}
                               >
                                 Set as Barista 101 image
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => void setCourseImage(item, "Barista 102")}
+                              >
+                                Set as Barista 102 image
                               </Button>
                               <Button
                                 type="button"
