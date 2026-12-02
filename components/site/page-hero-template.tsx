@@ -175,6 +175,7 @@ export function PageHeroTemplate({
     textLayers[0]?.content ??
     pageSlug.replaceAll("-", " ");
   const isFlavours = pageSlug === "flavours";
+  const fitBackgroundImage = isFlavours || pageSlug === "grinders";
 
   return (
     <section
@@ -196,7 +197,7 @@ export function PageHeroTemplate({
             quality={100}
             sizes={isFlavours ? "68vw" : "64vw"}
             className={
-              isFlavours
+              fitBackgroundImage
                 ? "object-contain object-right-bottom"
                 : "object-cover object-center"
             }

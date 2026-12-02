@@ -24,6 +24,7 @@ import { PageHeroTemplate } from "@/components/site/page-hero-template";
 type SortKey = "default" | "az" | "za";
 type FlavourTab = (typeof flavourCategories)[number]["slug"];
 type FlavourProduct = {
+  slug?: string;
   name: string;
   tab: string | null;
   src: string;
@@ -31,6 +32,7 @@ type FlavourProduct = {
   brandSlug: string;
 };
 type BrandFlavourProductRow = {
+  slug: string;
   name: string;
   image_src: string | null;
   flavour_tab: string | null;
@@ -68,6 +70,19 @@ const heroBottles = [
 
 function matchesFlavour(productName: string, flavour: string) {
   return productName.toLowerCase().includes(flavour);
+}
+
+function normalizedBrandKey(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function normalizedFlavourTab(value: string | null): FlavourTab | null {
+  const key = value?.toLowerCase().replace(/[^a-z]/g, "");
+  if (!key) return null;
+  if (key.includes("syrup")) return "syrups";
+  if (key.includes("sauce")) return "sauce";
+  if (key.includes("powder") || key.includes("mix")) return "powder";
+  return null;
 }
 
 export function FlavoursPage({
@@ -111,10 +126,9 @@ export function FlavoursPage({
       try {
         const { data, error } = await createClient()
           .from("products")
-          .select("name, image_src, flavour_tab, brands!inner(name, slug, status)")
+          .select("slug, name, image_src, flavour_tab, brands!inner(name, slug, status)")
           .eq("category", "flavour")
           .eq("status", "published")
-          .eq("brands.slug", "orsa-drinks")
           .eq("brands.status", "published")
           .order("name", { ascending: true });
 
@@ -126,12 +140,19 @@ export function FlavoursPage({
             const productBrand = Array.isArray(product.brands)
               ? product.brands[0]
               : product.brands;
-            if (!productBrand) return [];
+            if (
+              !productBrand ||
+              (normalizedBrandKey(productBrand.slug) !== "orsadrinks" &&
+                normalizedBrandKey(productBrand.name) !== "orsadrinks")
+            ) {
+              return [];
+            }
             return [{
+              slug: product.slug,
               name: product.name,
-              tab: product.flavour_tab,
+              tab: normalizedFlavourTab(product.flavour_tab),
               src: product.image_src ?? "",
-              brand: productBrand.name,
+              brand: brandName,
               brandSlug: productBrand.slug,
             }];
           })
@@ -451,7 +472,10 @@ export function FlavoursPage({
                         ? "Flavoured Sauce"
                         : item.tab === "powder"
                           ? "Powder"
-                          : "Mix";
+                          : "Flavour";
+                  const categoryLabel =
+                    flavourCategories.find((category) => category.slug === item.tab)?.label ??
+                    "Flavour";
 
                   return (
                     <article
@@ -485,13 +509,17 @@ export function FlavoursPage({
                       <div className="flex min-w-0 flex-1 flex-col items-center px-2 pb-1.5 text-center">
                         <p className="line-clamp-1 text-[9px] leading-tight font-semibold text-[#242024] sm:text-[10px]">
                           {item.brand} {item.name}
-                          {hasProductType ? "" : ` ${productType}`}
+                          {!isBrandCatalog && !hasProductType ? ` ${productType}` : ""}
                         </p>
                         <p className="mt-0.5 line-clamp-1 text-[8px] text-[#70676b]">
-                          {flavourCategories.find((category) => category.slug === item.tab)?.label}
+                          {categoryLabel}
                         </p>
                         <Link
-                          href={`/brands?brand=${encodeURIComponent(item.brandSlug)}`}
+                          href={
+                            item.slug
+                              ? `/products/${encodeURIComponent(item.slug)}`
+                              : `/brands?brand=${encodeURIComponent(item.brandSlug)}`
+                          }
                           className="mt-auto inline-flex items-center gap-1 rounded-full bg-[#e50925] px-2.5 py-1 text-[9px] font-semibold text-white transition-colors hover:bg-[#bd1024]"
                         >
                           View Details

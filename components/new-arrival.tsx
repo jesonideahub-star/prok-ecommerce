@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type ProductRow = {
   id: string;
+  slug: string;
   name: string;
   category: string;
   description: string | null;
@@ -45,17 +46,6 @@ function formatCategory(category: string) {
   return category
     .replaceAll("_", " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function getCategoryHref(category: string, name: string) {
-  const categoryRoutes: Record<string, string> = {
-    espresso_machine: "/espresso-machines",
-    grinder: "/grinders",
-    coffee: "/coffee",
-    flavour: "/flavours",
-  };
-
-  return categoryRoutes[category] ?? `/search?q=${encodeURIComponent(name)}`;
 }
 
 export function NewArrival({
@@ -92,7 +82,7 @@ export function NewArrival({
       try {
         const { data, error: queryError } = await createClient()
           .from("products")
-          .select("id, name, category, description, image_src, price, sale_price")
+          .select("id, slug, name, category, description, image_src, price, sale_price")
           .eq("status", "published")
           .eq("is_new", true)
           .not("image_src", "is", null)
@@ -191,18 +181,19 @@ export function NewArrival({
                   product.sale_price !== null &&
                   product.price !== null &&
                   product.sale_price < product.price;
-                const productHref = getCategoryHref(product.category, product.name);
+                const productHref = `/products/${encodeURIComponent(product.slug)}`;
 
                 return (
                   <CarouselItem
                     key={product.id}
                     className="basis-[82%] sm:basis-1/2 md:basis-1/3 lg:basis-1/4 xl:basis-1/5"
                   >
-                    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#f0dfe0] bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                      <Link
-                        href={productHref}
-                        className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-[#faf7f3]"
-                      >
+                    <Link
+                      href={productHref}
+                      aria-label={`View details for ${product.name}`}
+                      className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#f0dfe0] bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d0122d]"
+                    >
+                      <div className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-[#faf7f3]">
                         <Image
                           src={product.image_src ?? ""}
                           alt={product.name}
@@ -213,7 +204,7 @@ export function NewArrival({
                         <span className="absolute left-2 top-2 rounded-full bg-[#d0122d] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white uppercase">
                           New
                         </span>
-                      </Link>
+                      </div>
                       <div className="flex flex-1 flex-col px-1 pt-3">
                         <p className="text-[10px] font-medium tracking-wide text-[#9b1020] uppercase">
                           {formatCategory(product.category)}
@@ -242,14 +233,11 @@ export function NewArrival({
                             </span>
                           )}
                         </div>
-                        <Link
-                          href={productHref}
-                          className="mt-3 inline-flex h-9 items-center justify-center rounded-full bg-[#A20D21] px-4 text-xs font-semibold text-white transition hover:bg-[#80091B]"
-                        >
-                          Shop {formatCategory(product.category)}
-                        </Link>
+                        <span className="mt-3 inline-flex h-9 items-center justify-center rounded-full bg-[#A20D21] px-4 text-xs font-semibold text-white transition group-hover:bg-[#80091B]">
+                          View Product Details
+                        </span>
                       </div>
-                    </article>
+                    </Link>
                   </CarouselItem>
                 );
               })}
