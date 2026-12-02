@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Image from "@/components/media-image";
 import Link from "next/link";
 import {
@@ -14,26 +14,70 @@ import {
   Phone,
   Send,
   UserRound,
+  Globe,
 } from "lucide-react";
 
-import { siteContact } from "@/lib/site";
-
-const contactEmail = "info@prokrate.com";
-const mapUrl = `https://maps.google.com/maps?q=${encodeURIComponent(siteContact.address)}&output=embed`;
+import {
+  fallbackContactDetails,
+  mapContactDetailRow,
+  type ContactDetail,
+  type ContactDetailKind,
+} from "@/lib/cms/contact";
+import { createClient } from "@/lib/supabase/client";
 
 export function ContactPage() {
   const [messageStatus, setMessageStatus] = useState("");
+  const [contactDetails, setContactDetails] = useState(fallbackContactDetails);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadContactDetails() {
+      const { data, error } = await createClient()
+        .from("contact_details")
+        .select("id, label, value, kind, sort_order")
+        .order("sort_order", { ascending: true });
+
+      if (error) {
+        console.error("Unable to load Contact page details.", error);
+        return;
+      }
+      if (!active) return;
+
+      setContactDetails(
+        ((data ?? []) as Record<string, unknown>[])
+          .map(mapContactDetailRow)
+          .filter((detail): detail is ContactDetail => detail !== null)
+      );
+    }
+
+    void loadContactDetails();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const address = contactDetails.find((detail) => detail.kind === "address")?.value;
+  const email = contactDetails.find((detail) => detail.kind === "email")?.value;
+  const mapUrl = address
+    ? `https://maps.google.com/maps?q=${encodeURIComponent(address)}&output=embed`
+    : null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!email) {
+      setMessageStatus("Our contact email is not currently available.");
+      return;
+    }
+
     const formData = new FormData(event.currentTarget);
     const name = String(formData.get("name") ?? "");
-    const email = String(formData.get("email") ?? "");
+    const senderEmail = String(formData.get("email") ?? "");
     const subject = String(formData.get("subject") ?? "General inquiry");
     const message = String(formData.get("message") ?? "");
-    const body = `Name: ${name}\nEmail: ${email}\n\n${message}`;
+    const body = `Name: ${name}\nEmail: ${senderEmail}\n\n${message}`;
 
-    window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     setMessageStatus("Your email app should open with your message ready to send.");
   }
 
@@ -175,52 +219,113 @@ export function ContactPage() {
               </h2>
             </div>
             <div className="relative h-[260px] overflow-hidden rounded-[14px] bg-[#b8e4ed] sm:h-[330px] lg:h-[350px]">
-              <iframe
-                title="Map showing Prokrate's office in Davao City"
-                src={mapUrl}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="size-full border-0"
-              />
-              <Link
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(siteContact.address)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="absolute right-3 bottom-3 rounded-lg bg-white px-3 py-2 text-[11px] font-semibold text-[#4c211f] shadow hover:text-[#d0122d]"
-              >
-                Open in Google Maps
-              </Link>
+              {mapUrl ? (
+                <>
+                  <iframe
+                    title="Map showing Prokrate's office location"
+                    src={mapUrl}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    className="size-full border-0"
+                  />
+                  <Link
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address ?? "")}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="absolute right-3 bottom-3 rounded-lg bg-white px-3 py-2 text-[11px] font-semibold text-[#4c211f] shadow hover:text-[#d0122d]"
+                  >
+                    Open in Google Maps
+                  </Link>
+                </>
+              ) : (
+                <p className="flex size-full items-center justify-center px-6 text-center text-sm text-[#51484a]">
+                  Add an office address in the admin Contact Page to show a map.
+                </p>
+              )}
             </div>
             <div className="mt-3 grid gap-2 rounded-xl bg-[#fff7f7] p-3 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="flex items-center gap-2 border-[#f3b2b8] px-2 py-1 xl:border-r">
-                <MapPin className="size-5 shrink-0 text-[#ed0925]" />
-                <p className="text-[10px] leading-snug text-[#403739]">{siteContact.address}</p>
-              </div>
-              {siteContact.phones.map((phone) => (
-                <a
-                  key={phone}
-                  href={`tel:${phone.replaceAll(" ", "")}`}
-                  className="flex items-center gap-2 border-[#f3b2b8] px-2 py-1 text-[11px] text-[#403739] hover:text-[#d0122d] xl:border-r"
+              {contactDetails
+                .filter((detail) => detail.kind !== "office_hours")
+                .map((detail) => (
+                  <ContactDetailDisplay key={detail.id} detail={detail} />
+                ))}
+            </div>
+            {contactDetails
+              .filter((detail) => detail.kind === "office_hours")
+              .map((detail) => (
+                <div
+                  key={detail.id}
+                  className="mt-2 flex items-center gap-2 px-3 text-[10px] text-[#5b5151]"
                 >
-                  <Phone className="size-5 shrink-0 text-[#ed0925]" />
-                  {phone}
-                </a>
+                  <Clock3 className="size-4 shrink-0 text-[#ed0925]" />
+                  <span>
+                    <span className="font-semibold">{detail.label}: </span>
+                    {detail.value}
+                  </span>
+                </div>
               ))}
-              <a
-                href={`mailto:${contactEmail}`}
-                className="flex items-center gap-2 px-2 py-1 text-[11px] text-[#403739] hover:text-[#d0122d]"
-              >
-                <Mail className="size-5 shrink-0 text-[#ed0925]" />
-                {contactEmail}
-              </a>
-            </div>
-            <div className="mt-2 flex items-center gap-2 px-3 text-[10px] text-[#5b5151]">
-              <Clock3 className="size-4 shrink-0 text-[#ed0925]" />
-              <span>Contact us for current office hours.</span>
-            </div>
           </section>
         </div>
       </section>
     </main>
   );
+}
+
+function ContactDetailDisplay({ detail }: { detail: ContactDetail }) {
+  const href = contactDetailHref(detail);
+  const value = href ? (
+    <a
+      href={href}
+      target={detail.kind === "website" ? "_blank" : undefined}
+      rel={detail.kind === "website" ? "noreferrer" : undefined}
+      className="text-[10px] leading-snug text-[#403739] hover:text-[#d0122d]"
+    >
+      {detail.value}
+    </a>
+  ) : (
+    <p className="whitespace-pre-line text-[10px] leading-snug text-[#403739]">
+      {detail.value}
+    </p>
+  );
+
+  return (
+    <div className="flex items-center gap-2 border-[#f3b2b8] px-2 py-1 xl:border-r">
+      <ContactDetailIcon kind={detail.kind} />
+      <div className="min-w-0">
+        <p className="text-[8px] font-semibold uppercase tracking-wide text-[#817776]">
+          {detail.label}
+        </p>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function ContactDetailIcon({ kind }: { kind: ContactDetailKind }) {
+  const className = "size-5 shrink-0 text-[#ed0925]";
+  switch (kind) {
+    case "address":
+      return <MapPin className={className} />;
+    case "phone":
+      return <Phone className={className} />;
+    case "email":
+      return <Mail className={className} />;
+    case "office_hours":
+      return <Clock3 className={className} />;
+    case "website":
+      return <Globe className={className} />;
+    case "other":
+      return <MessageSquare className={className} />;
+  }
+}
+
+function contactDetailHref(detail: ContactDetail) {
+  if (detail.kind === "phone") {
+    return `tel:${detail.value.replace(/[^\d+]/g, "")}`;
+  }
+  if (detail.kind === "email") return `mailto:${detail.value}`;
+  if (detail.kind === "website" && /^https?:\/\//i.test(detail.value)) {
+    return detail.value;
+  }
+  return null;
 }

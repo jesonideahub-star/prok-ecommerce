@@ -12,6 +12,7 @@ import {
   ImageIcon,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
   Newspaper,
   Package,
@@ -90,6 +91,7 @@ const nav = [
   { href: "/admin/brands", label: "Brands", icon: Tag },
   { href: "/admin/services", label: "Services", icon: Wrench },
   { href: "/admin/training", label: "Barista Training", icon: BookOpen },
+  { href: "/admin/contact", label: "Contact Page", icon: MapPin },
   {
     label: "News & Events",
     icon: Newspaper,

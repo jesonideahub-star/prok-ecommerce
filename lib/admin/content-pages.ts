@@ -195,4 +195,32 @@ export const contentPages: Record<string, ContentPage> = {
       { name: "sort_order", label: "Display order", type: "number" },
     ],
   },
+  contact: {
+    table: "contact_details",
+    title: "Contact Page Details",
+    singularLabel: "Contact Detail",
+    description:
+      "Manage the address, phone numbers, email, office hours, and other details shown on the Contact page.",
+    labelKey: "label",
+    showStatus: false,
+    defaults: { kind: "other", sort_order: 0 },
+    fields: [
+      { name: "label", label: "Label", type: "text" },
+      {
+        name: "kind",
+        label: "Detail type",
+        type: "select",
+        options: [
+          { value: "address", label: "Address" },
+          { value: "phone", label: "Phone" },
+          { value: "email", label: "Email" },
+          { value: "office_hours", label: "Office hours" },
+          { value: "website", label: "Website" },
+          { value: "other", label: "Other" },
+        ],
+      },
+      { name: "value", label: "Detail", type: "textarea" },
+      { name: "sort_order", label: "Display order", type: "number" },
+    ],
+  },
 };
