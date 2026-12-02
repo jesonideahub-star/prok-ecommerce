@@ -359,6 +359,9 @@ export function PageHeroTemplateManager({
             onImageBusyChange={setImageBusy}
             assignedTo={pageSlug}
             defaultImageAlt={`${pageLabel} hero image`}
+            backgroundImageBucketName={
+              pageSlug === "training" ? "homepage-media" : undefined
+            }
             imageOptions={flavourImages}
             imageOptionsError={flavourImagesError}
             imageOptionsLoading={loadingFlavourImages}

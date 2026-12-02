@@ -103,6 +103,7 @@ export function AboutPageCanvasEditor({
   onImageBusyChange,
   assignedTo = "about-us",
   defaultImageAlt = "About page image",
+  backgroundImageBucketName,
   imageOptions = [],
   imageOptionsError = "",
   imageOptionsLoading = false,
@@ -114,6 +115,7 @@ export function AboutPageCanvasEditor({
   onImageBusyChange: (busy: boolean) => void;
   assignedTo?: string;
   defaultImageAlt?: string;
+  backgroundImageBucketName?: string;
   imageOptions?: readonly CanvasImageOption[];
   imageOptionsError?: string;
   imageOptionsLoading?: boolean;
@@ -472,6 +474,7 @@ export function AboutPageCanvasEditor({
             value={content.hero.backgroundImage}
             assignedTo={assignedTo}
             onBusyChange={onImageBusyChange}
+            bucketName={backgroundImageBucketName}
             onChange={(backgroundImage) =>
               onChange({ ...content, hero: { ...content.hero, backgroundImage } })
             }
