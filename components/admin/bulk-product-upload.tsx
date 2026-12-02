@@ -12,7 +12,7 @@ import { mediaPublicPath, slugify } from "@/lib/admin/utils";
 
 type Brand = { id: string; name: string };
 type Category = { name: string; slug: string };
-type FlavourUse = "sauce" | "syrups" | "powder";
+type FlavourUse = "sauce" | "fruity-sauce" | "syrups" | "powder";
 type UploadStatus = "queued" | "uploading" | "done" | "error";
 type BulkProduct = {
   id: string;
@@ -35,6 +35,7 @@ type BulkProduct = {
 const maxImageBytes = 15 * 1024 * 1024;
 const flavourUses: { value: FlavourUse; label: string }[] = [
   { value: "sauce", label: "Sauce" },
+  { value: "fruity-sauce", label: "Fruity Sauce" },
   { value: "syrups", label: "Syrups" },
   { value: "powder", label: "Powdered Mix" },
 ];
@@ -326,7 +327,9 @@ export function BulkProductUpload() {
         messages.push("Choose a product category.");
       }
       if (item.category === "flavour" && !item.flavour_tab) {
-        messages.push("Choose Sauce, Syrups, or Powdered Mix for flavour products.");
+        messages.push(
+          "Choose Sauce, Fruity Sauce, Syrups, or Powdered Mix for flavour products."
+        );
       }
       if (item.file.size > maxImageBytes) {
         messages.push("Image files must be 15 MB or smaller.");

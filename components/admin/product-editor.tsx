@@ -37,7 +37,7 @@ type ColourGroup = "Standard Colours" | "Special Colours";
 type AvailableColour = { name: string; color: string; group: ColourGroup };
 type ExtraImage = { id?: string; image_src: string; alt: string; is_primary: boolean };
 type EspressoMachineUse = "cafe" | "restaurant" | "home" | "office" | "hotel";
-type FlavourUse = "sauce" | "syrups" | "powder";
+type FlavourUse = "sauce" | "fruity-sauce" | "syrups" | "powder";
 type EspressoMachineGroupCount = 1 | 2 | 3;
 
 function readEspressoMachineGroupCount(value: unknown): EspressoMachineGroupCount | "" {
@@ -59,6 +59,7 @@ const espressoMachineUses: EspressoMachineUse[] = [
 ];
 const flavourUses: { value: FlavourUse; label: string }[] = [
   { value: "sauce", label: "Sauce" },
+  { value: "fruity-sauce", label: "Fruity Sauce" },
   { value: "syrups", label: "Syrups" },
   { value: "powder", label: "Powdered Mix" },
 ];

@@ -36,6 +36,7 @@ const espressoMachineUseValues = [
 type EspressoMachineUse = (typeof espressoMachineUseValues)[number];
 const flavourUseCases = [
   { value: "sauce", label: "Sauce" },
+  { value: "fruity-sauce", label: "Fruity Sauce" },
   { value: "syrups", label: "Syrups" },
   { value: "powder", label: "Powdered Mix" },
 ] as const;
