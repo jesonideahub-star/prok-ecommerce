@@ -236,8 +236,8 @@ export const defaultAboutPageContent: AboutPageContent = {
     alt: "Latte art in a freshly poured coffee",
   },
   footer: {
-    logoImage: "/images/prokrate-international-logo.png",
-    logoImageAlt: "Prokrate International Trading Corporation",
+    logoImage: "/images/PITCORP.png",
+    logoImageAlt: "PITCORP",
     statement: "Exceptional Coffee Experiences. Anytime. Anywhere.",
     tagline: "Good coffee. Greater possibilities.",
   },
