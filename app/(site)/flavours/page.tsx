@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { FlavoursPage } from "@/components/flavours/flavours-page";
 
 export const metadata: Metadata = {
-  title: "Catcher Gourmet Flavours | Prokrate International",
+  title: "Flavours | Prokrate International",
   description:
-    "Explore Catcher Gourmet syrups, sauces, and powdered mixes for coffee and beverage creations.",
+    "Explore syrups, sauces, and powdered mixes from Catcher Gourmet and ORSA Drinks.",
 };
 
 function firstParam(value: string | string[] | undefined) {
@@ -15,5 +15,10 @@ function firstParam(value: string | string[] | undefined) {
 export default async function Page({ searchParams }: PageProps<"/flavours">) {
   const params = await searchParams;
 
-  return <FlavoursPage tab={firstParam(params.tab)} />;
+  return (
+    <FlavoursPage
+      tab={firstParam(params.tab)}
+      brand={firstParam(params.brand)}
+    />
+  );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "@/components/media-image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,11 +17,34 @@ import {
   flavourProducts,
   flavourTabCopy,
 } from "@/lib/site";
+import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { PageHeroTemplate } from "@/components/site/page-hero-template";
 
 type SortKey = "default" | "az" | "za";
 type FlavourTab = (typeof flavourCategories)[number]["slug"];
+type FlavourProduct = {
+  name: string;
+  tab: string | null;
+  src: string;
+  brand: string;
+  brandSlug: string;
+};
+type BrandFlavourProductRow = {
+  name: string;
+  image_src: string | null;
+  flavour_tab: string | null;
+  brands:
+    | { name: string; slug: string; status: string }
+    | { name: string; slug: string; status: string }[]
+    | null;
+};
+
+const defaultFlavourProducts: FlavourProduct[] = flavourProducts.map((item) => ({
+  ...item,
+  brand: "Catcher Gourmet",
+  brandSlug: "catcher-gourmet",
+}));
 
 const featuredFlavours = [
   { label: "Vanilla", match: "vanilla", src: "/images/sauce-vanilla-cutout.png" },
@@ -47,11 +70,24 @@ function matchesFlavour(productName: string, flavour: string) {
   return productName.toLowerCase().includes(flavour);
 }
 
-export function FlavoursPage({ tab }: { tab?: string }) {
+export function FlavoursPage({
+  tab,
+  brand,
+}: {
+  tab?: string;
+  brand?: string;
+}) {
   const [sort, setSort] = useState<SortKey>("default");
   const [selectedFlavours, setSelectedFlavours] = useState<string[]>([]);
   const [listView, setListView] = useState(false);
+  const [brandProducts, setBrandProducts] = useState<FlavourProduct[]>([]);
+  const [isLoadingBrandProducts, setIsLoadingBrandProducts] = useState(
+    brand === "orsa-drinks"
+  );
+  const [brandProductsError, setBrandProductsError] = useState("");
   const router = useRouter();
+  const isBrandCatalog = brand === "orsa-drinks";
+  const brandName = isBrandCatalog ? "ORSA Drinks" : "Catcher Gourmet";
   const activeTab =
     tab === "syrups" || tab === "sauce" || tab === "powder"
       ? (tab as FlavourTab)
@@ -59,8 +95,68 @@ export function FlavoursPage({ tab }: { tab?: string }) {
   const activeCategory = flavourCategories.find((item) => item.slug === activeTab);
   const tabCopy = activeTab ? flavourTabCopy[activeTab] : undefined;
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadBrandProducts() {
+      if (!isBrandCatalog) {
+        setBrandProducts([]);
+        setBrandProductsError("");
+        setIsLoadingBrandProducts(false);
+        return;
+      }
+
+      setIsLoadingBrandProducts(true);
+      setBrandProductsError("");
+      try {
+        const { data, error } = await createClient()
+          .from("products")
+          .select("name, image_src, flavour_tab, brands!inner(name, slug, status)")
+          .eq("category", "flavour")
+          .eq("status", "published")
+          .eq("brands.slug", "orsa-drinks")
+          .eq("brands.status", "published")
+          .order("name", { ascending: true });
+
+        if (error) throw error;
+        if (!active) return;
+
+        setBrandProducts(
+          ((data ?? []) as BrandFlavourProductRow[]).flatMap((product) => {
+            const productBrand = Array.isArray(product.brands)
+              ? product.brands[0]
+              : product.brands;
+            if (!productBrand) return [];
+            return [{
+              name: product.name,
+              tab: product.flavour_tab,
+              src: product.image_src ?? "",
+              brand: productBrand.name,
+              brandSlug: productBrand.slug,
+            }];
+          })
+        );
+      } catch (error) {
+        console.error(`Unable to load ${brandName} flavour products.`, error);
+        if (active) {
+          setBrandProductsError(
+            `${brandName} products could not be loaded from the flavour catalog.`
+          );
+        }
+      } finally {
+        if (active) setIsLoadingBrandProducts(false);
+      }
+    }
+
+    void loadBrandProducts();
+    return () => {
+      active = false;
+    };
+  }, [brandName, isBrandCatalog]);
+
   const items = useMemo(() => {
-    const next = flavourProducts.filter((item) => {
+    const products = isBrandCatalog ? brandProducts : defaultFlavourProducts;
+    const next = products.filter((item) => {
       if (activeTab && item.tab !== activeTab) return false;
       if (
         selectedFlavours.length &&
@@ -74,7 +170,15 @@ export function FlavoursPage({ tab }: { tab?: string }) {
     if (sort === "az") next.sort((a, b) => a.name.localeCompare(b.name));
     if (sort === "za") next.sort((a, b) => b.name.localeCompare(a.name));
     return next;
-  }, [activeTab, selectedFlavours, sort]);
+  }, [activeTab, brandProducts, isBrandCatalog, selectedFlavours, sort]);
+
+  function flavourCategoryHref(nextTab?: string) {
+    const params = new URLSearchParams();
+    if (isBrandCatalog) params.set("brand", "orsa-drinks");
+    if (nextTab) params.set("tab", nextTab);
+    const query = params.toString();
+    return `${query ? `/flavours?${query}` : "/flavours"}#our-flavours`;
+  }
 
   function toggleFlavour(flavour: string) {
     setSelectedFlavours((current) =>
@@ -86,6 +190,42 @@ export function FlavoursPage({ tab }: { tab?: string }) {
 
   return (
     <main className="flex-1 overflow-hidden bg-[#fff5f6] text-[#292226]">
+      {isBrandCatalog ? (
+        <section className="relative isolate min-h-[240px] overflow-hidden border-y border-[#f5b5c0] bg-[linear-gradient(108deg,#fff7f8_0%,#ffe4e9_53%,#f8bcc8_100%)] sm:min-h-[300px]">
+          <div className="absolute inset-0 -z-10 overflow-hidden">
+            <div className="absolute -left-[10%] top-[-310px] size-[610px] rounded-full border-[26px] border-white/60" />
+            <div className="absolute right-[-8%] bottom-[-290px] size-[580px] rounded-full border-[30px] border-white/60" />
+          </div>
+          <div className="relative mx-auto flex min-h-[240px] max-w-[1440px] items-center justify-between gap-5 px-5 py-5 sm:min-h-[300px] sm:px-8">
+            <div className="relative z-10 max-w-[55%]">
+              <p className="text-[10px] font-bold tracking-[0.16em] text-[#dc182e] uppercase sm:text-[12px]">
+                ORSA Drinks
+              </p>
+              <h1 className="mt-1 font-serif text-[32px] leading-[.98] font-bold text-[#4c2228] sm:text-[48px]">
+                {tabCopy?.title ?? "Flavours."}
+              </h1>
+              <p className="mt-2 max-w-[370px] text-[10px] leading-snug text-[#4d4144] sm:text-[12px]">
+                Explore ORSA Drinks products for coffee and beverage creations.
+              </p>
+              <a
+                href="#our-flavours"
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#e50925] px-4 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-[#bd1024] sm:text-[11px]"
+              >
+                Explore ORSA Products
+                <ArrowRight className="size-3" />
+              </a>
+            </div>
+            <Image
+              src="/images/brand-orsa-drinks.png"
+              alt="ORSA Drinks"
+              width={1897}
+              height={768}
+              sizes="(min-width: 768px) 34vw, 45vw"
+              className="h-auto w-[42%] max-w-[420px] rounded-xl border border-[#f5b5c0] bg-white p-3 shadow-md sm:p-5"
+            />
+          </div>
+        </section>
+      ) : (
       <PageHeroTemplate pageSlug="flavours" fallback={
       <section className="relative isolate min-h-[280px] overflow-hidden border-y border-[#f5b5c0] bg-[linear-gradient(108deg,#fff7f8_0%,#ffe4e9_53%,#f8bcc8_100%)] sm:min-h-[340px]">
         <div className="absolute inset-0 -z-10 overflow-hidden">
@@ -137,6 +277,7 @@ export function FlavoursPage({ tab }: { tab?: string }) {
         </div>
       </section>
       } />
+      )}
 
       <section id="our-flavours" className="mx-auto max-w-[1440px] px-4 pt-2 sm:px-6">
         <div className="flex items-center justify-center gap-3">
@@ -152,7 +293,7 @@ export function FlavoursPage({ tab }: { tab?: string }) {
             return (
               <Link
                 key={item.slug}
-                href={active ? "/flavours" : `/flavours?tab=${item.slug}`}
+                href={flavourCategoryHref(active ? undefined : item.slug)}
                 aria-current={active ? "page" : undefined}
                 className="group flex min-w-0 flex-col items-center gap-2 py-2 sm:gap-3"
               >
@@ -212,7 +353,7 @@ export function FlavoursPage({ tab }: { tab?: string }) {
               onClick={() => {
                 setSelectedFlavours([]);
                 setSort("default");
-                router.push("/flavours");
+                router.push(flavourCategoryHref());
               }}
               className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#e50925] px-2 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-[#bd1024]"
             >
@@ -224,7 +365,11 @@ export function FlavoursPage({ tab }: { tab?: string }) {
           <div className="min-w-0">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2 px-1">
               <p className="text-[10px] text-[#51484b] sm:text-[11px]">
-                {items.length
+                {isBrandCatalog && isLoadingBrandProducts
+                  ? "Loading products…"
+                  : isBrandCatalog && brandProductsError
+                    ? "Products unavailable"
+                    : items.length
                   ? `Showing 1–${items.length} of ${items.length} results`
                   : "Showing 0 results"}
               </p>
@@ -276,7 +421,21 @@ export function FlavoursPage({ tab }: { tab?: string }) {
               </div>
             </div>
 
-            {items.length ? (
+            {isBrandCatalog && isLoadingBrandProducts ? (
+              <p
+                role="status"
+                className="flex min-h-[170px] items-center justify-center rounded-xl border border-[#f3cbd1] bg-white/70 text-sm text-zinc-500"
+              >
+                Loading ORSA Drinks products…
+              </p>
+            ) : isBrandCatalog && brandProductsError ? (
+              <p
+                role="alert"
+                className="flex min-h-[170px] items-center justify-center rounded-xl border border-[#f3cbd1] bg-white/70 px-4 text-center text-sm text-zinc-600"
+              >
+                {brandProductsError}
+              </p>
+            ) : items.length ? (
               <div
                 className={cn(
                   "grid gap-1.5 sm:gap-2",
@@ -290,7 +449,9 @@ export function FlavoursPage({ tab }: { tab?: string }) {
                       ? "Syrup"
                       : item.tab === "sauce"
                         ? "Flavoured Sauce"
-                        : "Mix";
+                        : item.tab === "powder"
+                          ? "Powder"
+                          : "Mix";
 
                   return (
                     <article
@@ -306,25 +467,31 @@ export function FlavoursPage({ tab }: { tab?: string }) {
                           listView ? "h-[105px] w-[100px] shrink-0" : "h-[82px] shrink-0 sm:h-[94px]"
                         )}
                       >
-                        <Image
-                          src={item.src}
-                          alt={item.name}
-                          fill
-                          preload={index < 2}
-                          sizes={listView ? "100px" : "(min-width: 1280px) 17vw, 45vw"}
-                          className="object-contain p-2 transition-transform duration-500 group-hover:scale-105"
-                        />
+                        {item.src ? (
+                          <Image
+                            src={item.src}
+                            alt={item.name}
+                            fill
+                            preload={index < 2}
+                            sizes={listView ? "100px" : "(min-width: 1280px) 17vw, 45vw"}
+                            className="object-contain p-2 transition-transform duration-500 group-hover:scale-105"
+                          />
+                        ) : (
+                          <span className="flex h-full items-center justify-center px-2 text-center text-[10px] text-[#70676b]">
+                            Image unavailable
+                          </span>
+                        )}
                       </div>
                       <div className="flex min-w-0 flex-1 flex-col items-center px-2 pb-1.5 text-center">
                         <p className="line-clamp-1 text-[9px] leading-tight font-semibold text-[#242024] sm:text-[10px]">
-                          Catcher Gourmet {item.name}
+                          {item.brand} {item.name}
                           {hasProductType ? "" : ` ${productType}`}
                         </p>
                         <p className="mt-0.5 line-clamp-1 text-[8px] text-[#70676b]">
                           {flavourCategories.find((category) => category.slug === item.tab)?.label}
                         </p>
                         <Link
-                          href="/brands?brand=catcher-gourmet"
+                          href={`/brands?brand=${encodeURIComponent(item.brandSlug)}`}
                           className="mt-auto inline-flex items-center gap-1 rounded-full bg-[#e50925] px-2.5 py-1 text-[9px] font-semibold text-white transition-colors hover:bg-[#bd1024]"
                         >
                           View Details
@@ -336,8 +503,10 @@ export function FlavoursPage({ tab }: { tab?: string }) {
                 })}
               </div>
             ) : (
-              <p className="flex min-h-[170px] items-center justify-center rounded-xl border border-[#f3cbd1] bg-white/70 text-sm text-zinc-500">
-                No flavours listed for this selection yet.
+              <p className="flex min-h-[170px] items-center justify-center rounded-xl border border-[#f3cbd1] bg-white/70 px-4 text-center text-sm text-zinc-500">
+                {isBrandCatalog
+                  ? `No published ORSA Drinks flavour products are available for this selection yet.`
+                  : "No flavours listed for this selection yet."}
               </p>
             )}
           </div>
@@ -352,23 +521,31 @@ export function FlavoursPage({ tab }: { tab?: string }) {
         </div>
         <div className="mx-auto flex max-w-[1180px] flex-col items-center gap-3 px-5 py-4 text-center sm:flex-row sm:justify-center sm:gap-7">
           <Image
-            src="/images/brand-catcher-official.png"
-            alt="Catcher Gourmet"
-            width={1164}
-            height={437}
+            src={
+              isBrandCatalog
+                ? "/images/brand-orsa-drinks.png"
+                : "/images/brand-catcher-official.png"
+            }
+            alt={brandName}
+            width={isBrandCatalog ? 1897 : 1164}
+            height={isBrandCatalog ? 768 : 437}
             sizes="180px"
             className="h-[58px] w-[150px] object-contain sm:h-[72px] sm:w-[180px]"
           />
           <span className="hidden h-[72px] w-px bg-[#e44352] sm:block" />
           <div>
             <h2 className="font-serif text-[17px] leading-tight font-bold text-[#501b21] sm:text-[20px] italic">
-              Premium Flavours for a Perfect Coffee Experience.
+              {isBrandCatalog
+                ? "ORSA Drinks for Coffee and Beverage Creations."
+                : "Premium Flavours for a Perfect Coffee Experience."}
             </h2>
             <p className="mt-0.5 text-[10px] text-[#453c3f] sm:text-[11px]">
-              Create. Enjoy. Repeat.
+              {isBrandCatalog ? "Explore the ORSA Drinks range." : "Create. Enjoy. Repeat."}
             </p>
             <Link
-              href="/brands?brand=catcher-gourmet"
+              href={`/brands?brand=${encodeURIComponent(
+                isBrandCatalog ? "orsa-drinks" : "catcher-gourmet"
+              )}`}
               className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#e50925] px-5 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-[#bd1024]"
             >
               Discover More

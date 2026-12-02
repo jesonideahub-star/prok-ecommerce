@@ -8,7 +8,6 @@ import Link from "next/link";
 import Image from "@/components/media-image";
 import { NavigationMenuIcon } from "@/components/navigation-menu-icon";
 import type { NavigationPopupContent } from "@/lib/navigation-menu-content";
-import { brandPageHref } from "@/lib/site";
 
 const heroBottlePositions = [
   "bottom-0 left-[2%] h-[78%] w-[18%]",
@@ -28,9 +27,9 @@ export function OrsaDrinksLogoLink({
 }) {
   return (
     <Link
-      href={brandPageHref("ORSA Drinks")}
+      href="/flavours?brand=orsa-drinks#our-flavours"
       onClick={onNavigate}
-      aria-label="View ORSA Drinks"
+      aria-label="View ORSA Drinks flavours"
       className={className}
     >
       <Image

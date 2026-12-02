@@ -325,9 +325,11 @@ export function BrandsPage({ brand }: { brand?: string }) {
               </div>
               <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
                 {items.map((item, index) => (
-                  <article
+                  <Link
                     key={item.id}
-                    className="flex aspect-[3/4] flex-col overflow-hidden rounded-[18px] border border-[#f0dfd7] bg-white shadow-[0_8px_24px_rgba(114,39,35,.05)]"
+                    href={`/products/${encodeURIComponent(item.slug)}`}
+                    aria-label={`View details for ${item.name}`}
+                    className="group flex aspect-[3/4] flex-col overflow-hidden rounded-[18px] border border-[#f0dfd7] bg-white shadow-[0_8px_24px_rgba(114,39,35,.05)] transition-shadow hover:shadow-[0_12px_30px_rgba(114,39,35,.12)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d0122d]"
                   >
                     <div className="relative min-h-0 flex-1">
                       {item.image_src ? (
@@ -353,7 +355,7 @@ export function BrandsPage({ brand }: { brand?: string }) {
                     <p className="px-4 pb-4 text-xs capitalize text-[#8b7b72]">
                       {item.category.replaceAll("_", " ")}
                     </p>
-                  </article>
+                  </Link>
                 ))}
               </div>
             </>

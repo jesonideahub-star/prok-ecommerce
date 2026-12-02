@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
 import { CoffeeProductDetailsPage } from "@/components/coffee/coffee-product-details-page";
+import { CatalogProductDetailsPage } from "@/components/products/catalog-product-details-page";
 import { GrinderProductPage } from "@/components/grinders/grinder-product-page";
 import { EspressoMachineProductPage } from "@/components/espresso-machines/espresso-machine-product-page";
 import { siteContact } from "@/lib/site";
@@ -65,13 +67,30 @@ export default async function Page({
   const { slug } = await params;
   const product = await getPublicProduct(slug);
 
-  if (product?.category === "espresso_machine" || slug === "nettuno-a1") {
+  const isLegacyNettunoProduct = slug === "nettuno-a1";
+  if (
+    !isLegacyNettunoProduct &&
+    (!product || product.status !== "published")
+  ) {
+    notFound();
+  }
+
+  if (
+    product?.category === "espresso_machine" ||
+    isLegacyNettunoProduct
+  ) {
     return <EspressoMachineProductPage slug={slug} />;
   }
 
-  if (product?.category === "coffee") {
+  if (!product) notFound();
+
+  if (product.category === "coffee") {
     return <CoffeeProductDetailsPage slug={slug} />;
   }
 
-  return <GrinderProductPage slug={slug} />;
+  if (product.category === "grinder") {
+    return <GrinderProductPage slug={slug} />;
+  }
+
+  return <CatalogProductDetailsPage product={product} />;
 }
