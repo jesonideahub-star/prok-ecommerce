@@ -25,15 +25,25 @@ function validDestination(value: string) {
   ) || /^https?:\/\//i.test(value) || value.startsWith("#");
 }
 
-function HeroLayer({ layer }: { layer: PageHeroContent["canvasElements"][number] }) {
+function HeroLayer({
+  layer,
+  pageSlug,
+}: {
+  layer: PageHeroContent["canvasElements"][number];
+  pageSlug: PageHeroSlug;
+}) {
   if (!layer.visible) return null;
+  const enlargeFlavourImage = pageSlug === "flavours" && layer.type === "image";
   const position = {
     left: `${layer.x}%`,
     top: `${layer.y}%`,
     width: `${layer.width}%`,
     height: `${layer.height}%`,
     opacity: layer.opacity / 100,
-    transform: `rotate(${layer.rotation}deg)`,
+    transform: `rotate(${layer.rotation}deg)${
+      enlargeFlavourImage ? " scale(1.12)" : ""
+    }`,
+    transformOrigin: enlargeFlavourImage ? "center bottom" : undefined,
   };
 
   if (layer.type === "image") {
@@ -43,8 +53,17 @@ function HeroLayer({ layer }: { layer: PageHeroContent["canvasElements"][number]
           src={layer.src}
           alt={layer.alt}
           fill
-          sizes="(min-width: 1280px) 25vw, 40vw"
-          className={layer.fit === "contain" ? "object-contain" : "object-cover"}
+          quality={pageSlug === "flavours" ? 100 : undefined}
+          sizes={
+            pageSlug === "flavours"
+              ? `(min-width: 1440px) ${Math.round(layer.width * 14.4)}px, ${layer.width}vw`
+              : "(min-width: 1280px) 25vw, 40vw"
+          }
+          className={
+            pageSlug === "flavours" || layer.fit === "contain"
+              ? "object-contain object-bottom"
+              : "object-cover"
+          }
         />
       </div>
     ) : null;
@@ -154,6 +173,7 @@ export function PageHeroTemplate({
     textLayers.find((layer) => layer.id === "title")?.content ??
     textLayers[0]?.content ??
     pageSlug.replaceAll("-", " ");
+  const isFlavours = pageSlug === "flavours";
 
   return (
     <section
@@ -161,7 +181,9 @@ export function PageHeroTemplate({
       className={
         pageSlug === "services"
           ? "relative isolate min-h-[230px] overflow-hidden border-y sm:min-h-[250px]"
-          : "relative isolate h-[clamp(240px,15vw,300px)] min-h-[240px] overflow-hidden border-y"
+          : isFlavours
+            ? "relative isolate h-[clamp(240px,17vw,340px)] min-h-[240px] overflow-hidden border-y"
+            : "relative isolate h-[clamp(240px,15vw,300px)] min-h-[240px] overflow-hidden border-y"
       }
       style={{
         backgroundColor: heroContent.backgroundColor,
@@ -170,14 +192,19 @@ export function PageHeroTemplate({
       }}
     >
       {heroContent.backgroundImage ? (
-        <div className="absolute inset-y-0 right-0 w-[64%]">
+        <div className={`absolute inset-y-0 right-0 ${isFlavours ? "w-[68%]" : "w-[64%]"}`}>
           <Image
             src={heroContent.backgroundImage}
             alt={heroContent.backgroundImageAlt}
             fill
             priority
-            sizes="(min-width: 1440px) 922px, 64vw"
-            className="object-cover object-center"
+            quality={isFlavours ? 100 : undefined}
+            sizes={isFlavours ? "68vw" : "(min-width: 1440px) 922px, 64vw"}
+            className={
+              isFlavours
+                ? "object-contain object-right-bottom"
+                : "object-cover object-center"
+            }
           />
         </div>
       ) : null}
@@ -192,7 +219,7 @@ export function PageHeroTemplate({
       <div className="absolute inset-y-0 left-1/2 w-full max-w-[1440px] -translate-x-1/2">
         {heroContent.canvasElements.map((layer, index) => (
           <div key={layer.id} className="absolute inset-0" style={{ zIndex: index + 1 }}>
-            <HeroLayer layer={layer} />
+            <HeroLayer layer={layer} pageSlug={pageSlug} />
           </div>
         ))}
       </div>

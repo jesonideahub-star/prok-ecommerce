@@ -107,6 +107,7 @@ export function AboutPageCanvasEditor({
   imageOptionsError = "",
   imageOptionsLoading = false,
   showImageOptions = false,
+  forceImageContain = false,
 }: {
   content: AboutPageContent;
   onChange: (content: AboutPageContent) => void;
@@ -117,6 +118,7 @@ export function AboutPageCanvasEditor({
   imageOptionsError?: string;
   imageOptionsLoading?: boolean;
   showImageOptions?: boolean;
+  forceImageContain?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => content.hero.canvasElements[0]?.id ?? null
@@ -205,7 +207,7 @@ export function AboutPageCanvasEditor({
       y: 15,
       width: 24,
       height: 70,
-      fit: "cover",
+      fit: forceImageContain ? "contain" : "cover",
       rotation: 0,
       opacity: 100,
       visible: true,
@@ -361,7 +363,15 @@ export function AboutPageCanvasEditor({
                 width: `${layer.width}%`,
                 height: `${layer.height}%`,
                 opacity: layer.opacity / 100,
-                transform: `rotate(${layer.rotation}deg)`,
+                transform: `rotate(${layer.rotation}deg)${
+                  forceImageContain && layer.type === "image"
+                    ? " scale(1.12)"
+                    : ""
+                }`,
+                transformOrigin:
+                  forceImageContain && layer.type === "image"
+                    ? "center bottom"
+                    : undefined,
                 zIndex: selectedId === layer.id ? 50 : index + 10,
               }}
             >
@@ -371,7 +381,12 @@ export function AboutPageCanvasEditor({
                     src={layer.src}
                     alt={layer.alt}
                     fill
-                    className={layer.fit === "contain" ? "pointer-events-none object-contain" : "pointer-events-none object-cover"}
+                    quality={forceImageContain ? 100 : undefined}
+                    className={
+                      forceImageContain || layer.fit === "contain"
+                        ? "pointer-events-none object-contain object-bottom"
+                        : "pointer-events-none object-cover"
+                    }
                     sizes="220px"
                   />
                 ) : (
@@ -616,7 +631,12 @@ export function AboutPageCanvasEditor({
                     <Input id="about-layer-image-alt" value={selectedImage.alt} onChange={(event) => updateSelectedImage("alt", event.target.value)} />
                   </div>
                   <label className="flex items-center gap-2 text-xs">
-                    <input type="checkbox" checked={selectedImage.fit === "contain"} onChange={(event) => updateSelectedImage("fit", event.target.checked ? "contain" : "cover")} />
+                    <input
+                      type="checkbox"
+                      checked={forceImageContain || selectedImage.fit === "contain"}
+                      disabled={forceImageContain}
+                      onChange={(event) => updateSelectedImage("fit", event.target.checked ? "contain" : "cover")}
+                    />
                     Contain image
                   </label>
                 </>

@@ -363,6 +363,7 @@ export function PageHeroTemplateManager({
             imageOptionsError={flavourImagesError}
             imageOptionsLoading={loadingFlavourImages}
             showImageOptions={pageSlug === "flavours"}
+            forceImageContain={pageSlug === "flavours"}
           />
           <div className="grid gap-4 rounded-lg border border-[#ead4d8] bg-[#fffafb] p-4 sm:grid-cols-3">
             {([
