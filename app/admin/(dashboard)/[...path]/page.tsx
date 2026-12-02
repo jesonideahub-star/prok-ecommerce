@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { AdminUsersManager } from "@/components/admin/admin-users-manager";
 import { EntityManager } from "@/components/admin/entity-manager";
 import { HomepageCategoriesManager } from "@/components/admin/homepage-categories-manager";
 import { HomepageContentManager } from "@/components/admin/homepage-content-manager";
@@ -29,6 +30,10 @@ export default async function AdminContentPage({
 }) {
   const { path } = await params;
   const route = path.join("/");
+
+  if (route === "users") {
+    return <AdminUsersManager />;
+  }
 
   if (route === "homepage/images") {
     return (

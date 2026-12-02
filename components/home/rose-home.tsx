@@ -119,10 +119,6 @@ type HomepagePackageCard = {
   priceBefore: number | null;
 };
 
-function formatPeso(value: number) {
-  return `₱${Math.round(value).toLocaleString("en-PH")}`;
-}
-
 function validHexColor(value: unknown, fallback: string) {
   return typeof value === "string" && /^#[\da-f]{6}$/i.test(value)
     ? value
@@ -164,7 +160,6 @@ export function RoseHome() {
   const [topSellersError, setTopSellersError] = useState(false);
   const [packageCarousel, setPackageCarousel] = useState<CarouselApi | null>(null);
   const [packageProducts, setPackageProducts] = useState<HomepagePackageCard[]>([]);
-  const [addedPackageIds, setAddedPackageIds] = useState<string[]>([]);
   const [packageProductsLoading, setPackageProductsLoading] = useState(true);
   const [packageProductsError, setPackageProductsError] = useState(false);
   const [trainingCardImage, setTrainingCardImage] = useState<string | null>(null);
@@ -948,7 +943,6 @@ export function RoseHome() {
                     item.priceBefore > item.price
                       ? Math.round(((item.priceBefore - item.price) / item.priceBefore) * 100)
                       : null;
-                  const added = addedPackageIds.includes(item.id);
 
                   return (
                     <CarouselItem
@@ -977,35 +971,6 @@ export function RoseHome() {
                           <p className="mt-0.5 line-clamp-1 text-[9px] leading-tight text-[#6f6259]">
                             {item.subtitle}
                           </p>
-                        ) : null}
-                        <div className="mt-auto flex items-center justify-between gap-1.5 pt-2">
-                          <div className="min-w-0 text-left">
-                            <p className="truncate text-[11px] font-extrabold text-[#b00016]">
-                              {item.price !== null ? formatPeso(item.price) : "Contact for price"}
-                            </p>
-                            {discount !== null && item.priceBefore !== null ? (
-                              <p className="text-[8px] text-zinc-400 line-through">
-                                {formatPeso(item.priceBefore)}
-                              </p>
-                            ) : null}
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={`${added ? "Added" : "Add"} ${item.name} to cart`}
-                            onClick={() =>
-                              setAddedPackageIds((current) =>
-                                current.includes(item.id) ? current : [...current, item.id]
-                              )
-                            }
-                            className="shrink-0 rounded-full bg-[#b00016] px-2.5 py-1.5 text-[9px] font-semibold text-white transition-colors hover:bg-[#8f0012] sm:text-[10px]"
-                          >
-                            {added ? "Added" : "Add to Cart"}
-                          </button>
-                        </div>
-                        {added ? (
-                          <span role="status" className="sr-only">
-                            {item.name} added to cart.
-                          </span>
                         ) : null}
                       </article>
                     </CarouselItem>
