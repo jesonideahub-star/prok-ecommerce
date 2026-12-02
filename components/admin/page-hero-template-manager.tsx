@@ -45,6 +45,13 @@ export function PageHeroTemplateManager({
   const [draft, setDraft] = useState<PageHeroTemplateDraft | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [flavourImages, setFlavourImages] = useState<
+    { name: string; src: string }[]
+  >([]);
+  const [loadingFlavourImages, setLoadingFlavourImages] = useState(
+    pageSlug === "flavours"
+  );
+  const [flavourImagesError, setFlavourImagesError] = useState("");
   const [saving, setSaving] = useState(false);
   const [imageBusy, setImageBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -88,6 +95,48 @@ export function PageHeroTemplateManager({
       active = false;
     };
   }, [loadTemplates, pageLabel]);
+
+  useEffect(() => {
+    if (pageSlug !== "flavours") return;
+    let active = true;
+
+    async function loadFlavourImages() {
+      try {
+        const { data, error: loadError } = await createClient()
+          .from("products")
+          .select("name, image_src")
+          .eq("category", "flavour")
+          .not("image_src", "is", null)
+          .order("name", { ascending: true });
+
+        if (loadError) throw loadError;
+        if (!active) return;
+
+        setFlavourImages(
+          (data ?? []).flatMap((product) =>
+            typeof product.name === "string" &&
+            typeof product.image_src === "string" &&
+            product.image_src.trim()
+              ? [{ name: product.name, src: product.image_src }]
+              : []
+          )
+        );
+      } catch (loadError) {
+        if (active) {
+          setFlavourImagesError(
+            getErrorMessage(loadError, "Unable to load flavour product images.")
+          );
+        }
+      } finally {
+        if (active) setLoadingFlavourImages(false);
+      }
+    }
+
+    void loadFlavourImages();
+    return () => {
+      active = false;
+    };
+  }, [pageSlug]);
 
   function startCreating() {
     const current = templates.find((template) => template.is_active);
@@ -308,6 +357,12 @@ export function PageHeroTemplateManager({
             content={toAboutEditorContent(draft.content)}
             onChange={updateCanvas}
             onImageBusyChange={setImageBusy}
+            assignedTo={pageSlug}
+            defaultImageAlt={`${pageLabel} hero image`}
+            imageOptions={flavourImages}
+            imageOptionsError={flavourImagesError}
+            imageOptionsLoading={loadingFlavourImages}
+            showImageOptions={pageSlug === "flavours"}
           />
           <div className="grid gap-4 rounded-lg border border-[#ead4d8] bg-[#fffafb] p-4 sm:grid-cols-3">
             {([

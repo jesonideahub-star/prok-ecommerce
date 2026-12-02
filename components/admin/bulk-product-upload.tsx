@@ -12,6 +12,7 @@ import { mediaPublicPath, slugify } from "@/lib/admin/utils";
 
 type Brand = { id: string; name: string };
 type Category = { name: string; slug: string };
+type FlavourUse = "sauce" | "syrups" | "powder";
 type UploadStatus = "queued" | "uploading" | "done" | "error";
 type BulkProduct = {
   id: string;
@@ -19,6 +20,7 @@ type BulkProduct = {
   previewUrl: string;
   name: string;
   category: string;
+  flavour_tab: FlavourUse | "";
   brand_id: string;
   description: string;
   sku: string;
@@ -31,6 +33,14 @@ type BulkProduct = {
 };
 
 const maxImageBytes = 15 * 1024 * 1024;
+const flavourUses: { value: FlavourUse; label: string }[] = [
+  { value: "sauce", label: "Sauce" },
+  { value: "syrups", label: "Syrups" },
+  { value: "powder", label: "Powdered Mix" },
+];
+function readFlavourUse(value: string): FlavourUse | "" {
+  return flavourUses.find((use) => use.value === value)?.value ?? "";
+}
 const fallbackProductCategories: Category[] = [
   { name: "Espresso Machines", slug: "espresso_machine" },
   { name: "Grinders", slug: "grinder" },
@@ -54,6 +64,7 @@ export function BulkProductUpload() {
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [optionsError, setOptionsError] = useState("");
   const [defaultCategory, setDefaultCategory] = useState("");
+  const [defaultFlavourUse, setDefaultFlavourUse] = useState<FlavourUse | "">("");
   const [defaultBrand, setDefaultBrand] = useState("");
   const [items, setItems] = useState<BulkProduct[]>([]);
   const [saving, setSaving] = useState(false);
@@ -124,6 +135,7 @@ export function BulkProductUpload() {
         previewUrl,
         name: titleFromFilename(file.name),
         category: defaultCategory,
+        flavour_tab: defaultCategory === "flavour" ? defaultFlavourUse : "",
         brand_id: defaultBrand,
         description: "",
         sku: "",
@@ -158,6 +170,8 @@ export function BulkProductUpload() {
           : {
               ...item,
               category: defaultCategory,
+              flavour_tab:
+                defaultCategory === "flavour" ? defaultFlavourUse : "",
               brand_id: defaultBrand,
               error: undefined,
             }
@@ -216,6 +230,8 @@ export function BulkProductUpload() {
           slug: slugify(item.name),
           description: item.description.trim() || null,
           category: item.category,
+          flavour_tab:
+            item.category === "flavour" ? item.flavour_tab || null : null,
           brand_id: item.brand_id || null,
           sku: item.sku.trim() || null,
           price: item.price === "" ? null : Number(item.price),
@@ -308,6 +324,9 @@ export function BulkProductUpload() {
       }
       if (!categories.some((category) => category.slug === item.category)) {
         messages.push("Choose a product category.");
+      }
+      if (item.category === "flavour" && !item.flavour_tab) {
+        messages.push("Choose Sauce, Syrups, or Powdered Mix for flavour products.");
       }
       if (item.file.size > maxImageBytes) {
         messages.push("Image files must be 15 MB or smaller.");
@@ -460,6 +479,26 @@ export function BulkProductUpload() {
               ))}
             </select>
           </label>
+          {defaultCategory === "flavour" ? (
+            <label className="space-y-1.5">
+              <span className="text-sm font-medium text-[#2b2118]">Use</span>
+              <select
+                className="h-9 w-full rounded-lg border border-[#eadfce] bg-white px-2 text-sm"
+                value={defaultFlavourUse}
+                disabled={loadingOptions || Boolean(optionsError) || saving}
+                onChange={(event) =>
+                  setDefaultFlavourUse(readFlavourUse(event.target.value))
+                }
+              >
+                <option value="">Choose use</option>
+                {flavourUses.map((use) => (
+                  <option key={use.value} value={use.value}>
+                    {use.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="space-y-1.5">
             <span className="text-sm font-medium text-[#2b2118]">Brand</span>
             <select
@@ -588,9 +627,14 @@ export function BulkProductUpload() {
                     className="h-9 w-full rounded-lg border border-[#eadfce] bg-white px-2 text-sm"
                     value={item.category}
                     disabled={saving || item.uploadStatus === "done"}
-                    onChange={(event) =>
-                      updateItem(item.id, { category: event.target.value })
-                    }
+                    onChange={(event) => {
+                      const category = event.target.value;
+                      updateItem(item.id, {
+                        category,
+                        flavour_tab:
+                          category === "flavour" ? item.flavour_tab : "",
+                      });
+                    }}
                   >
                     <option value="">Choose category</option>
                     {categories.map((category) => (
@@ -600,6 +644,30 @@ export function BulkProductUpload() {
                     ))}
                   </select>
                 </label>
+                {item.category === "flavour" ? (
+                  <label className="space-y-1.5">
+                    <span className="text-sm font-medium text-[#2b2118]">
+                      Use *
+                    </span>
+                    <select
+                      className="h-9 w-full rounded-lg border border-[#eadfce] bg-white px-2 text-sm"
+                      value={item.flavour_tab}
+                      disabled={saving || item.uploadStatus === "done"}
+                      onChange={(event) =>
+                        updateItem(item.id, {
+                          flavour_tab: readFlavourUse(event.target.value),
+                        })
+                      }
+                    >
+                      <option value="">Choose use</option>
+                      {flavourUses.map((use) => (
+                        <option key={use.value} value={use.value}>
+                          {use.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
                 <label className="space-y-1.5">
                   <span className="text-sm font-medium text-[#2b2118]">Brand</span>
                   <select

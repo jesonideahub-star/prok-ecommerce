@@ -37,6 +37,7 @@ type ColourGroup = "Standard Colours" | "Special Colours";
 type AvailableColour = { name: string; color: string; group: ColourGroup };
 type ExtraImage = { id?: string; image_src: string; alt: string; is_primary: boolean };
 type EspressoMachineUse = "cafe" | "restaurant" | "home" | "office" | "hotel";
+type FlavourUse = "sauce" | "syrups" | "powder";
 type EspressoMachineGroupCount = 1 | 2 | 3;
 
 function readEspressoMachineGroupCount(value: unknown): EspressoMachineGroupCount | "" {
@@ -55,6 +56,11 @@ const espressoMachineUses: EspressoMachineUse[] = [
   "home",
   "office",
   "hotel",
+];
+const flavourUses: { value: FlavourUse; label: string }[] = [
+  { value: "sauce", label: "Sauce" },
+  { value: "syrups", label: "Syrups" },
+  { value: "powder", label: "Powdered Mix" },
 ];
 
 const colourGroups: ColourGroup[] = ["Standard Colours", "Special Colours"];
@@ -201,6 +207,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     slug: "",
     description: "",
     category: "coffee",
+    flavour_tab: "",
     groups: "" as EspressoMachineGroupCount | "",
     uses: [] as string[],
     brand_id: "",
@@ -301,6 +308,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
           slug: data.slug ?? "",
           description: data.description ?? "",
           category: data.category ?? "coffee",
+          flavour_tab: data.flavour_tab ?? "",
           groups: readEspressoMachineGroupCount(data.groups),
           uses: Array.isArray(data.uses)
             ? data.uses.filter((use: unknown): use is string => typeof use === "string")
@@ -606,6 +614,8 @@ export function ProductEditor({ productId }: { productId?: string }) {
           }))
           .filter((group) => group.title && group.rows.length > 0),
         category: form.category,
+        flavour_tab:
+          form.category === "flavour" ? form.flavour_tab || null : null,
         groups:
           form.category === "espresso_machine" && form.groups !== ""
             ? form.groups
@@ -796,6 +806,29 @@ export function ProductEditor({ productId }: { productId?: string }) {
             ))}
           </select>
         </label>
+        {form.category === "flavour" ? (
+          <label className="space-y-1.5">
+            <Label>Use</Label>
+            <select
+              className="h-9 w-full rounded-lg border border-[#eadfce] bg-white px-2 text-sm"
+              value={form.flavour_tab}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  flavour_tab: event.target.value,
+                }))
+              }
+              required
+            >
+              <option value="">Choose use</option>
+              {flavourUses.map((use) => (
+                <option key={use.value} value={use.value}>
+                  {use.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label className="space-y-1.5">
           <Label>Brand</Label>
           <select

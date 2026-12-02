@@ -37,14 +37,86 @@ function createId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+type CanvasImageOption = { name: string; src: string };
+
+function CanvasImageOptions({
+  images,
+  selectedSrc,
+  loading,
+  onSelect,
+}: {
+  images: readonly CanvasImageOption[];
+  selectedSrc: string;
+  loading: boolean;
+  onSelect: (image: CanvasImageOption) => void;
+}) {
+  if (loading) {
+    return <p className="text-xs text-zinc-500">Loading flavour product images…</p>;
+  }
+
+  if (!images.length) {
+    return (
+      <p className="text-xs text-zinc-500">
+        No flavour product images found. Upload an image above or add a flavour
+        product first.
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto">
+      {images.map((image) => (
+        <button
+          key={`${image.src}-${image.name}`}
+          type="button"
+          title={image.name}
+          aria-label={`Use ${image.name}`}
+          aria-pressed={selectedSrc === image.src}
+          onClick={() => onSelect(image)}
+          className={`min-w-0 rounded-md border p-1 text-left transition hover:border-[#d0122d] ${
+            selectedSrc === image.src
+              ? "border-[#d0122d] ring-1 ring-[#d0122d]"
+              : "border-zinc-200 bg-white"
+          }`}
+        >
+          <span className="relative block aspect-square overflow-hidden rounded bg-[#faf6ef]">
+            <Image
+              src={image.src}
+              alt={image.name}
+              fill
+              sizes="72px"
+              className="object-contain p-1"
+            />
+          </span>
+          <span className="mt-1 block truncate text-[10px] text-zinc-600">
+            {image.name}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function AboutPageCanvasEditor({
   content,
   onChange,
   onImageBusyChange,
+  assignedTo = "about-us",
+  defaultImageAlt = "About page image",
+  imageOptions = [],
+  imageOptionsError = "",
+  imageOptionsLoading = false,
+  showImageOptions = false,
 }: {
   content: AboutPageContent;
   onChange: (content: AboutPageContent) => void;
   onImageBusyChange: (busy: boolean) => void;
+  assignedTo?: string;
+  defaultImageAlt?: string;
+  imageOptions?: readonly CanvasImageOption[];
+  imageOptionsError?: string;
+  imageOptionsLoading?: boolean;
+  showImageOptions?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => content.hero.canvasElements[0]?.id ?? null
@@ -123,11 +195,12 @@ export function AboutPageCanvasEditor({
   }
 
   function addImage() {
+    const defaultImage = imageOptions[0];
     const layer: AboutPageImageLayer = {
       id: createId(),
       type: "image",
-      src: "",
-      alt: "About page image",
+      src: defaultImage?.src ?? "",
+      alt: defaultImage?.name ?? defaultImageAlt,
       x: 68,
       y: 15,
       width: 24,
@@ -377,12 +450,38 @@ export function AboutPageCanvasEditor({
           <MediaPicker
             label="Background image"
             value={content.hero.backgroundImage}
-            assignedTo="about-us"
+            assignedTo={assignedTo}
             onBusyChange={onImageBusyChange}
             onChange={(backgroundImage) =>
               onChange({ ...content, hero: { ...content.hero, backgroundImage } })
             }
           />
+          {showImageOptions && !selectedImage ? (
+            <div className="space-y-2">
+              <Label>Flavour product images</Label>
+              {imageOptionsError ? (
+                <p role="alert" className="text-xs text-red-700">
+                  {imageOptionsError}
+                </p>
+              ) : (
+                <CanvasImageOptions
+                  images={imageOptions}
+                  selectedSrc={content.hero.backgroundImage}
+                  loading={imageOptionsLoading}
+                  onSelect={(image) =>
+                    onChange({
+                      ...content,
+                      hero: {
+                        ...content.hero,
+                        backgroundImage: image.src,
+                        backgroundImageAlt: image.name,
+                      },
+                    })
+                  }
+                />
+              )}
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-3">
             <label className="space-y-1 text-xs">
               <span>Overlay color</span>
@@ -485,10 +584,33 @@ export function AboutPageCanvasEditor({
                   <MediaPicker
                     label="Layer image"
                     value={selectedImage.src}
-                    assignedTo="about-us"
+                    assignedTo={assignedTo}
                     onBusyChange={onImageBusyChange}
                     onChange={(src) => updateSelectedImage("src", src)}
                   />
+                  {showImageOptions ? (
+                    <div className="space-y-2">
+                      <Label>Flavour product images</Label>
+                      {imageOptionsError ? (
+                        <p role="alert" className="text-xs text-red-700">
+                          {imageOptionsError}
+                        </p>
+                      ) : (
+                        <CanvasImageOptions
+                          images={imageOptions}
+                          selectedSrc={selectedImage.src}
+                          loading={imageOptionsLoading}
+                          onSelect={(image) =>
+                            updateLayer(selectedImage.id, (layer) =>
+                              layer.type === "image"
+                                ? { ...layer, src: image.src, alt: image.name }
+                                : layer
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  ) : null}
                   <div className="space-y-1">
                     <Label htmlFor="about-layer-image-alt">Image description</Label>
                     <Input id="about-layer-image-alt" value={selectedImage.alt} onChange={(event) => updateSelectedImage("alt", event.target.value)} />

@@ -14,6 +14,7 @@ type Product = {
   name: string;
   slug: string;
   category: string;
+  flavour_tab: string | null;
   groups: number | null;
   uses: string[] | null;
   brands: { name: string } | { name: string }[] | null;
@@ -33,6 +34,13 @@ const espressoMachineUseValues = [
   "hotel",
 ] as const;
 type EspressoMachineUse = (typeof espressoMachineUseValues)[number];
+const flavourUseCases = [
+  { value: "sauce", label: "Sauce" },
+  { value: "syrups", label: "Syrups" },
+  { value: "powder", label: "Powdered Mix" },
+] as const;
+type FlavourUse = (typeof flavourUseCases)[number]["value"];
+type ProductUseFilter = "all" | EspressoMachineUse | FlavourUse;
 const espressoMachineUseCases = espressoMachineUseValues.map((value) => ({
   value,
   label: espressoUseLabels[value],
@@ -73,8 +81,38 @@ function selectedEspressoMachineUse(value?: string): "all" | EspressoMachineUse 
   );
 }
 
+function selectedFlavourUse(value?: string): "all" | FlavourUse {
+  return flavourUseCases.find((use) => use.value === value)?.value ?? "all";
+}
+
+function isFlavourUse(value: string): value is FlavourUse {
+  return flavourUseCases.some((option) => option.value === value);
+}
+
+function isEspressoMachineUse(value: string): value is EspressoMachineUse {
+  return espressoMachineUseValues.some((option) => option === value);
+}
+
 function productHasUse(product: Product, use: EspressoMachineUse) {
   return product.uses?.some((value) => value.trim().toLowerCase() === use) ?? false;
+}
+
+function productMatchesUse(product: Product, use: ProductUseFilter) {
+  if (isFlavourUse(use)) {
+    return product.flavour_tab === use;
+  }
+  if (isEspressoMachineUse(use)) return productHasUse(product, use);
+  return true;
+}
+
+function flavourUseLabel(value: string | null) {
+  return flavourUseCases.find((use) => use.value === value)?.label ?? "Use not assigned";
+}
+
+function productUseLabel(value: ProductUseFilter) {
+  if (isEspressoMachineUse(value)) return espressoUseLabels[value];
+  const flavourUse = flavourUseCases.find((use) => use.value === value);
+  return flavourUse?.label ?? "";
 }
 
 function productBrandLabel(product: Product) {
@@ -132,10 +170,18 @@ export function ProductsPage({
   const [error, setError] = useState("");
   const categoryFilter = selectedProductCategory(initialCategory);
   const brandFilter = initialBrand ? canonicalBrandName(initialBrand) : "all";
-  const useFilter =
+  const useFilter: ProductUseFilter =
     categoryFilter === "espresso_machine"
       ? selectedEspressoMachineUse(initialUse)
-      : "all";
+      : categoryFilter === "flavour"
+        ? selectedFlavourUse(initialUse)
+        : "all";
+  const useOptions =
+    categoryFilter === "espresso_machine"
+      ? espressoMachineUseCases
+      : categoryFilter === "flavour"
+        ? flavourUseCases
+        : [];
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);
   const categoryProducts =
@@ -145,7 +191,9 @@ export function ProductsPage({
   const useFilteredProducts =
     useFilter === "all"
       ? categoryProducts
-      : categoryProducts.filter((product) => productHasUse(product, useFilter));
+      : categoryProducts.filter((product) =>
+          productMatchesUse(product, useFilter)
+        );
   const brandOptionSet = new Set(
     categoryProducts.map((product) => productBrandValue(product))
   );
@@ -162,7 +210,7 @@ export function ProductsPage({
       : categoryProducts.filter(
           (product) =>
             productBrandValue(product) === brandFilter &&
-            (useFilter === "all" || productHasUse(product, useFilter))
+            (useFilter === "all" || productMatchesUse(product, useFilter))
         );
 
   useEffect(() => {
@@ -172,7 +220,7 @@ export function ProductsPage({
       try {
         const { data, error: loadError } = await createClient()
           .from("products")
-          .select("id, name, slug, category, groups, uses, price, sale_price, stock, status, image_src, brands(name)")
+          .select("id, name, slug, category, flavour_tab, groups, uses, price, sale_price, stock, status, image_src, brands(name)")
           .order("name", { ascending: true });
 
         if (loadError) throw loadError;
@@ -199,12 +247,20 @@ export function ProductsPage({
   function updateProductFilters(
     nextCategory: "all" | ProductCategory,
     nextBrand: string,
-    nextUse: "all" | EspressoMachineUse
+    nextUse: ProductUseFilter
   ) {
     const params = new URLSearchParams();
     if (nextCategory !== "all") params.set("category", nextCategory);
     if (nextBrand !== "all") params.set("brand", nextBrand);
-    if (nextCategory === "espresso_machine" && nextUse !== "all") {
+    if (
+      nextCategory === "espresso_machine" &&
+      espressoMachineUseCases.some((use) => use.value === nextUse)
+    ) {
+      params.set("use", nextUse);
+    } else if (
+      nextCategory === "flavour" &&
+      flavourUseCases.some((use) => use.value === nextUse)
+    ) {
       params.set("use", nextUse);
     }
     const query = params.toString();
@@ -368,10 +424,10 @@ export function ProductsPage({
             );
           })}
         </div>
-        {categoryFilter === "espresso_machine" ? (
+        {useOptions.length ? (
           <div
             role="group"
-            aria-label="Filter espresso machines by use case"
+            aria-label={`Filter ${categoryLabel(categoryFilter).toLowerCase()} by use`}
             className="flex gap-2 overflow-x-auto border-t border-[#f1e7dc] pt-2"
           >
             <span className="flex shrink-0 items-center px-2 text-xs font-semibold text-[#9b1020]">
@@ -402,11 +458,11 @@ export function ProductsPage({
                     ).length}
               </span>
             </button>
-            {espressoMachineUseCases.map(({ value, label }) => {
+            {useOptions.map(({ value, label }) => {
               const selected = useFilter === value;
               const count = categoryProducts.filter(
                 (product) =>
-                  productHasUse(product, value) &&
+                  productMatchesUse(product, value) &&
                   (brandFilter === "all" ||
                     productBrandValue(product) === brandFilter)
               ).length;
@@ -493,6 +549,11 @@ export function ProductsPage({
                     <div>
                       <p className="font-medium text-[#2b2118]">{product.name}</p>
                       <p className="text-xs text-zinc-500">{product.slug}</p>
+                      {product.category === "flavour" ? (
+                        <p className="mt-1 text-xs text-zinc-500">
+                          Use: {flavourUseLabel(product.flavour_tab)}
+                        </p>
+                      ) : null}
                       {product.category === "espresso_machine" &&
                       product.groups ? (
                         <p className="mt-1 text-xs text-zinc-500">
@@ -569,11 +630,11 @@ export function ProductsPage({
                   {brandFilter !== "all"
                     ? `No products found for ${brandFilter}${
                         useFilter !== "all"
-                          ? ` in ${espressoUseLabels[useFilter]}`
+                          ? ` in ${productUseLabel(useFilter)}`
                           : ""
                       }.`
                     : useFilter !== "all"
-                    ? `No espresso machines found for ${espressoUseLabels[useFilter]}.`
+                    ? `No ${categoryLabel(categoryFilter).toLowerCase()} found for ${productUseLabel(useFilter)}.`
                     : categoryFilter === "all"
                     ? "No products yet. Add a product to get started."
                     : `No ${categoryLabel(categoryFilter).toLowerCase()} yet.`}
