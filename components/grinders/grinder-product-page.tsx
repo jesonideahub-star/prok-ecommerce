@@ -16,6 +16,7 @@ import {
   Timer,
   Wrench,
 } from "lucide-react";
+import { ProductRatingStars } from "@/components/product-rating-stars";
 import {
   loadGrinderCatalogDetails,
   grinderProductSlug,
@@ -24,6 +25,11 @@ import {
   type GrinderCatalogVariant,
   type GrinderProduct,
 } from "@/lib/grinders";
+import {
+  loadProductRatingSummaries,
+  productRatingNameKey,
+  type ProductRatingSummary,
+} from "@/lib/product-ratings";
 
 const galleryImages = [
   { src: "/images/product-firenze-75.jpg", alt: "Firenze 75 black commercial grinder" },
@@ -78,36 +84,42 @@ const productDetails = [
 const relatedProducts = [
   {
     name: "Iron",
+    ratingName: "Iron",
     brand: "La Nuova Era",
     src: "/images/product-la-nuova-era-iron.png",
     href: "/espresso-machines",
   },
   {
     name: "Altea Root",
+    ratingName: "Altea Root",
     brand: "La Nuova Era",
     src: "/images/product-la-nuova-era-altea-root.png",
     href: "/espresso-machines",
   },
   {
     name: "Anniversario",
+    ratingName: "Anniversario",
     brand: "La Nuova Era",
     src: "/images/product-la-nuova-era-anniversario.png",
     href: "/espresso-machines",
   },
   {
     name: "Firenze 85",
+    ratingName: "Firenze 85",
     brand: "Eureka",
     src: "/images/product-firenze-85.jpg",
     href: "/grinders",
   },
   {
     name: "Helios 75",
+    ratingName: "Helios 75",
     brand: "Eureka",
     src: "/images/product-helios-75.jpg",
     href: "/grinders",
   },
   {
     name: "Eureka Mignon Bravo",
+    ratingName: "Bravo",
     brand: "Eureka",
     src: "/images/product-eureka-bravo.png",
     href: "/grinders",
@@ -142,6 +154,11 @@ export function GrinderProductPage({ slug }: { slug: string }) {
   const [activeTab, setActiveTab] = useState<ProductTab>("details");
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isAddedToCart, setIsAddedToCart] = useState(false);
+  const [relatedRatings, setRelatedRatings] = useState<
+    Map<string, ProductRatingSummary>
+  >(() => new Map());
+  const [relatedRatingsLoading, setRelatedRatingsLoading] = useState(true);
+  const [relatedRatingsError, setRelatedRatingsError] = useState("");
   const relatedRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -172,6 +189,32 @@ export function GrinderProductPage({ slug }: { slug: string }) {
       active = false;
     };
   }, [slug]);
+
+  useEffect(() => {
+    let active = true;
+    void loadProductRatingSummaries(
+      relatedProducts.map((item) => item.ratingName)
+    )
+      .then((ratings) => {
+        if (active) {
+          setRelatedRatings(ratings);
+          setRelatedRatingsError("");
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Unable to load related grinder product ratings.", error);
+        if (active) {
+          setRelatedRatingsError("Related product ratings could not be loaded.");
+        }
+      })
+      .finally(() => {
+        if (active) setRelatedRatingsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (loadError) {
     return (
@@ -206,6 +249,8 @@ export function GrinderProductPage({ slug }: { slug: string }) {
   }
 
   const isFirenze75 = product.name.toLowerCase() === "firenze 75";
+  const productRating = Number(product.review_rating) || 0;
+  const productReviewCount = Number(product.review_count) || 0;
   const catalogImages = product.catalogDetails?.images ?? [];
   const productImages = catalogImages.length
     ? catalogImages.map((image) => ({
@@ -496,7 +541,7 @@ export function GrinderProductPage({ slug }: { slug: string }) {
             {([
               ["details", "Product Details"],
               ["specifications", "Specifications"],
-              ["reviews", "Reviews (0)"],
+              ["reviews", `Reviews (${productReviewCount})`],
             ] as const).map(([tab, label]) => (
               <button
                 key={tab}
@@ -582,7 +627,17 @@ export function GrinderProductPage({ slug }: { slug: string }) {
                 <p>Contact our team for model-specific technical specifications.</p>
               )
             ) : (
-              <p>No reviews yet. Be the first to share your experience with the Firenze 75.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <ProductRatingStars
+                  rating={productRating}
+                  count={productReviewCount}
+                />
+                <p>
+                  {productReviewCount
+                    ? `${productRating.toFixed(1)} out of 5 from ${productReviewCount} ratings.`
+                    : "No ratings yet."}
+                </p>
+              </div>
             )}
           </div>
         </div>
@@ -596,35 +651,54 @@ export function GrinderProductPage({ slug }: { slug: string }) {
           </h2>
           <span className="h-px flex-1 bg-[#d8d1d2]" />
         </div>
+        {relatedRatingsError ? (
+          <p role="alert" className="mb-2 text-xs text-red-700">
+            {relatedRatingsError}
+          </p>
+        ) : null}
         <div className="relative">
           <div
             ref={relatedRef}
             className="grid grid-flow-col auto-cols-[44%] gap-2 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] sm:auto-cols-[30%] lg:auto-cols-[calc((100%-2.5rem)/6)]"
           >
-            {relatedProducts.map((item) => (
-              <Link
-                key={item.name}
-                href={item.href}
-                className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#f1e4e6] bg-white p-2 shadow-[0_3px_10px_rgba(94,35,43,.04)] transition hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <div className="relative h-[112px] overflow-hidden bg-white sm:h-[125px]">
-                  <Image
-                    src={item.src}
-                    alt={item.name}
-                    fill
-                    sizes="(min-width: 1024px) 16vw, 40vw"
-                    className="object-contain p-1 transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <span className="mt-1 line-clamp-1 text-[10px] font-semibold text-[#302a31]">
-                  {item.name}
-                </span>
-                <span className="text-[9px] text-[#6b6469]">{item.brand}</span>
-                <span className="mt-1 text-[11px] tracking-[-0.1em] text-[#aeb0b1]" aria-label="No reviews">
-                  ★★★★★
-                </span>
-              </Link>
-            ))}
+            {relatedProducts.map((item) => {
+              const rating = relatedRatings.get(
+                productRatingNameKey(item.ratingName)
+              );
+              return (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#f1e4e6] bg-white p-2 shadow-[0_3px_10px_rgba(94,35,43,.04)] transition hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  <div className="relative h-[112px] overflow-hidden bg-white sm:h-[125px]">
+                    <Image
+                      src={item.src}
+                      alt={item.name}
+                      fill
+                      sizes="(min-width: 1024px) 16vw, 40vw"
+                      className="object-contain p-1 transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                  <span className="mt-1 line-clamp-1 text-[10px] font-semibold text-[#302a31]">
+                    {item.name}
+                  </span>
+                  <span className="text-[9px] text-[#6b6469]">{item.brand}</span>
+                  {relatedRatingsLoading ? (
+                    <span className="mt-1 text-[9px] text-zinc-400">
+                      Loading rating…
+                    </span>
+                  ) : relatedRatingsError ? null : (
+                    <span className="mt-1">
+                      <ProductRatingStars
+                        rating={rating?.rating ?? 0}
+                        count={rating?.count ?? 0}
+                      />
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
           </div>
           <button
             type="button"

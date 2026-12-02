@@ -100,6 +100,10 @@ alter table public.products add column if not exists sale_price numeric(12, 2);
 alter table public.products add column if not exists stock integer not null default 0;
 alter table public.products add column if not exists status text not null default 'published';
 alter table public.products add column if not exists media_id uuid references public.media (id) on delete set null;
+alter table public.products add column if not exists review_rating numeric(2, 1) not null default 0
+  check (review_rating between 0 and 5);
+alter table public.products add column if not exists review_count integer not null default 0
+  check (review_count >= 0);
 
 alter table public.package_deals
   add column if not exists product_id uuid references public.products (id) on delete set null;

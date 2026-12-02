@@ -13,11 +13,17 @@ import {
   ShoppingCart,
 } from "lucide-react";
 
+import { ProductRatingStars } from "@/components/product-rating-stars";
 import {
   productCatalogsBucket,
   readProductCatalogFiles,
   type ProductCatalogFile,
 } from "@/lib/product-catalogs";
+import {
+  loadProductRatingSummaries,
+  productRatingNameKey,
+  type ProductRatingSummary,
+} from "@/lib/product-ratings";
 import { createClient } from "@/lib/supabase/client";
 
 type ProductRow = {
@@ -29,6 +35,8 @@ type ProductRow = {
   image_src: string | null;
   description: string | null;
   technical_specifications: unknown;
+  review_rating: number;
+  review_count: number;
   brands: { name: string } | { name: string }[] | null;
 };
 
@@ -74,6 +82,39 @@ type TechnicalSpecificationGroup = {
   title: string;
   rows: { label: string; value: string }[];
 };
+
+const relatedProducts = [
+  {
+    name: "Nettuno A2",
+    brand: "Casadio",
+    src: "/images/product-casadio-nettuno-a2.jpg",
+  },
+  {
+    name: "Nettuno A3",
+    brand: "Casadio",
+    src: "/images/product-casadio-nettuno-a3.jpg",
+  },
+  {
+    name: "Casadio Compact",
+    brand: "Casadio",
+    src: "/images/product-casadio-compact.png",
+  },
+  {
+    name: "Altea Root",
+    brand: "La Nuova Era",
+    src: "/images/product-la-nuova-era-altea-root.png",
+  },
+  {
+    name: "Anniversario",
+    brand: "La Nuova Era",
+    src: "/images/product-la-nuova-era-anniversario.png",
+  },
+  {
+    name: "IRON",
+    brand: "La Nuova Era",
+    src: "/images/product-la-nuova-era-iron.png",
+  },
+];
 
 const brandLogos: Record<string, { src: string; width: number; height: number }> = {
   casadio: {
@@ -164,6 +205,11 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
   const [activeTab, setActiveTab] = useState<ProductTab>("details");
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isAddedToCart, setIsAddedToCart] = useState(false);
+  const [relatedRatings, setRelatedRatings] = useState<
+    Map<string, ProductRatingSummary>
+  >(() => new Map());
+  const [relatedRatingsLoading, setRelatedRatingsLoading] = useState(true);
+  const [relatedRatingsError, setRelatedRatingsError] = useState("");
   const relatedRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -176,7 +222,7 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
         const supabase = createClient();
         const { data: product, error: productError } = await supabase
           .from("products")
-          .select("id, name, slug, category, groups, image_src, description, technical_specifications, brands(name)")
+          .select("id, name, slug, category, groups, image_src, description, technical_specifications, review_rating, review_count, brands(name)")
           .eq("slug", slug)
           .eq("category", "espresso_machine")
           .maybeSingle();
@@ -241,6 +287,30 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
     };
   }, [slug]);
 
+  useEffect(() => {
+    let active = true;
+    void loadProductRatingSummaries(relatedProducts.map((product) => product.name))
+      .then((ratings) => {
+        if (active) {
+          setRelatedRatings(ratings);
+          setRelatedRatingsError("");
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Unable to load related espresso-machine product ratings.", error);
+        if (active) {
+          setRelatedRatingsError("Related product ratings could not be loaded.");
+        }
+      })
+      .finally(() => {
+        if (active) setRelatedRatingsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   if (loadError) {
     return (
       <main className="flex-1 bg-[#fff9f9] px-4 py-16 text-center text-[#25212a]">
@@ -283,6 +353,8 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
 
   const { product, detail } = data;
   const productName = detail?.name?.trim() || product.name;
+  const productRating = Number(product.review_rating) || 0;
+  const productReviewCount = Number(product.review_count) || 0;
   const brandName = getBrandName(product);
   const brandLogo = brandName ? brandLogos[brandName.toLowerCase()] : undefined;
   const technicalSpecifications = readTechnicalSpecifications(
@@ -332,39 +404,6 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
   );
   const productDescription = displayValue(detail?.description) || product.description;
   const productUrl = publicUrl(detail?.url);
-  const relatedProducts = [
-    {
-      name: "Nettuno A2",
-      brand: "Casadio",
-      src: "/images/product-casadio-nettuno-a2.jpg",
-    },
-    {
-      name: "Nettuno A3",
-      brand: "Casadio",
-      src: "/images/product-casadio-nettuno-a3.jpg",
-    },
-    {
-      name: "Casadio Compact",
-      brand: "Casadio",
-      src: "/images/product-casadio-compact.png",
-    },
-    {
-      name: "Altea Root",
-      brand: "La Nuova Era",
-      src: "/images/product-la-nuova-era-altea-root.png",
-    },
-    {
-      name: "Anniversario",
-      brand: "La Nuova Era",
-      src: "/images/product-la-nuova-era-anniversario.png",
-    },
-    {
-      name: "IRON",
-      brand: "La Nuova Era",
-      src: "/images/product-la-nuova-era-iron.png",
-    },
-  ];
-
   function scrollRelated(direction: -1 | 1) {
     if (!relatedRef.current) return;
     relatedRef.current.scrollBy({
@@ -588,7 +627,7 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
             {([
               ["details", "Product Details"],
               ["specifications", "Specifications"],
-              ["reviews", "Reviews (0)"],
+              ["reviews", `Reviews (${productReviewCount})`],
             ] as const).map(([tab, label]) => (
               <button
                 key={tab}
@@ -649,7 +688,17 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
                 ) : null}
               </div>
             ) : (
-              <p>No reviews yet. Be the first to share your experience with {productName}.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <ProductRatingStars
+                  rating={productRating}
+                  count={productReviewCount}
+                />
+                <p>
+                  {productReviewCount
+                    ? `${productRating.toFixed(1)} out of 5 from ${productReviewCount} ratings.`
+                    : "No ratings yet."}
+                </p>
+              </div>
             )}
           </div>
         </div>
@@ -663,35 +712,52 @@ export function EspressoMachineProductPage({ slug }: { slug: string }) {
           </h2>
           <span className="h-px flex-1 bg-[#d8d1d2]" />
         </div>
+        {relatedRatingsError ? (
+          <p role="alert" className="mb-2 text-xs text-red-700">
+            {relatedRatingsError}
+          </p>
+        ) : null}
         <div className="relative">
           <div
             ref={relatedRef}
             className="grid grid-flow-col auto-cols-[44%] gap-2 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] sm:auto-cols-[30%] lg:auto-cols-[calc((100%-2.5rem)/6)]"
           >
-            {relatedProducts.map((item) => (
-              <Link
-                key={item.name}
-                href="/espresso-machines"
-                className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#f1e4e6] bg-white p-2 shadow-[0_3px_10px_rgba(94,35,43,.04)] transition hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <div className="relative h-[112px] overflow-hidden bg-white sm:h-[125px]">
-                  <Image
-                    src={item.src}
-                    alt={item.name}
-                    fill
-                    sizes="(min-width: 1024px) 16vw, 40vw"
-                    className="object-contain p-1 transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <span className="mt-1 line-clamp-1 text-[10px] font-semibold text-[#302a31]">
-                  {item.name}
-                </span>
-                <span className="text-[9px] text-[#6b6469]">{item.brand}</span>
-                <span className="mt-1 text-[11px] tracking-[-0.1em] text-[#aeb0b1]" aria-label="No reviews">
-                  ★★★★★
-                </span>
-              </Link>
-            ))}
+            {relatedProducts.map((item) => {
+              const rating = relatedRatings.get(productRatingNameKey(item.name));
+              return (
+                <Link
+                  key={item.name}
+                  href="/espresso-machines"
+                  className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#f1e4e6] bg-white p-2 shadow-[0_3px_10px_rgba(94,35,43,.04)] transition hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  <div className="relative h-[112px] overflow-hidden bg-white sm:h-[125px]">
+                    <Image
+                      src={item.src}
+                      alt={item.name}
+                      fill
+                      sizes="(min-width: 1024px) 16vw, 40vw"
+                      className="object-contain p-1 transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                  <span className="mt-1 line-clamp-1 text-[10px] font-semibold text-[#302a31]">
+                    {item.name}
+                  </span>
+                  <span className="text-[9px] text-[#6b6469]">{item.brand}</span>
+                  {relatedRatingsLoading ? (
+                    <span className="mt-1 text-[9px] text-zinc-400">
+                      Loading rating…
+                    </span>
+                  ) : relatedRatingsError ? null : (
+                    <span className="mt-1">
+                      <ProductRatingStars
+                        rating={rating?.rating ?? 0}
+                        count={rating?.count ?? 0}
+                      />
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
           </div>
           <button
             type="button"

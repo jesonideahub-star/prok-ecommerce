@@ -14,6 +14,7 @@ import { MarcafePagesManager } from "@/components/admin/marcafe-pages-manager";
 import { NavigationMenuManager } from "@/components/admin/navigation-menu-manager";
 import { PageContentEditor } from "@/components/admin/page-content-editor";
 import { PageHeroTemplateManager } from "@/components/admin/page-hero-template-manager";
+import { ProductRatingsManager } from "@/components/admin/product-ratings-manager";
 import { ServicesPageManager } from "@/components/admin/services-page-manager";
 import { TrainingEnrollmentRequests } from "@/components/admin/training-enrollment-requests";
 import { TrainingImageUploader } from "@/components/admin/training-image-uploader";
@@ -51,6 +52,10 @@ export default async function AdminContentPage({
 
   if (route === "services") {
     return <ServicesPageManager />;
+  }
+
+  if (route === "reviews") {
+    return <ProductRatingsManager />;
   }
 
   if (path[0] === "hero-templates") {

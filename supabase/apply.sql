@@ -30,10 +30,20 @@ create table if not exists public.products (
   series text,
   flavour_tab text,
   coffee_category text,
+  review_rating numeric(2, 1) not null default 0
+    check (review_rating between 0 and 5),
+  review_count integer not null default 0 check (review_count >= 0),
   uses text[] not null default '{}',
   brews text[] not null default '{}',
   created_at timestamptz not null default now()
 );
+
+alter table public.products
+  add column if not exists review_rating numeric(2, 1) not null default 0
+    check (review_rating between 0 and 5);
+alter table public.products
+  add column if not exists review_count integer not null default 0
+    check (review_count >= 0);
 
 create table if not exists public.hero_slides (
   id uuid primary key default gen_random_uuid(),

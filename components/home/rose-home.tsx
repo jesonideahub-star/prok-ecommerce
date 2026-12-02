@@ -694,12 +694,16 @@ export function RoseHome() {
           ) : null}
           {slide.canvasElements?.length ? (
             slide.canvasElements.map((element, layerIndex) => {
+              if (!element.visible) return null;
               const layerStyle = {
                 position: "absolute" as const,
                 left: `${element.x}%`,
                 top: `${element.y}%`,
                 width: `${element.width}%`,
                 zIndex: layerIndex + 10,
+                opacity: element.opacity / 100,
+                transform: `rotate(${element.rotation}deg)`,
+                transformOrigin: "center",
                 ...(element.type === "text"
                   ? { fontSize: `${(element.fontSize / 1024) * 100}cqw` }
                   : { height: `${element.height}%` }),

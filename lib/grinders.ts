@@ -16,6 +16,8 @@ export type GrinderProduct = {
   series: SeriesKey;
   type: GrinderType;
   uses: readonly string[];
+  review_rating: number;
+  review_count: number;
   src: string;
   detail?: string;
   imageName?: string;
@@ -113,7 +115,7 @@ export async function loadGrinders(): Promise<GrinderProduct[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("products")
-    .select("name, image_src, series, uses, brands(name)")
+    .select("name, image_src, series, uses, review_rating, review_count, brands(name)")
     .eq("category", "grinder")
     .eq("status", "published")
     .order("name", { ascending: true });
@@ -125,6 +127,8 @@ export async function loadGrinders(): Promise<GrinderProduct[]> {
     image_src: string | null;
     series: string | null;
     uses: string[] | null;
+    review_rating: number | string | null;
+    review_count: number | null;
     brands: { name: string } | { name: string }[] | null;
   }[]).flatMap((product) => {
     const knownProduct = knownGrinders.get(normalizeFilename(product.name));
@@ -149,6 +153,8 @@ export async function loadGrinders(): Promise<GrinderProduct[]> {
               : series === "manual"
                 ? ["home", "office"]
                 : ["cafe", "restaurant", "hotel", "office"]),
+      review_rating: Number(product.review_rating) || 0,
+      review_count: Number(product.review_count) || 0,
       src: imageSrc,
       detail:
         knownProduct && "detail" in knownProduct ? knownProduct.detail : undefined,

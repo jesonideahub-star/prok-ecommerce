@@ -308,6 +308,24 @@ export function AboutPageCanvasEditor({
     setSelectedId(null);
   }
 
+  function duplicateSelected() {
+    if (!selected) return;
+    const copy: AboutPageCanvasLayer = {
+      ...selected,
+      id: createId(),
+      x: Math.min(100 - selected.width, selected.x + 3),
+      y: Math.min(100 - selected.height, selected.y + 3),
+    };
+    onChange({
+      ...content,
+      hero: {
+        ...content.hero,
+        canvasElements: [...elements, copy],
+      },
+    });
+    setSelectedId(copy.id);
+  }
+
   const selectedText = selected?.type === "text" ? selected : null;
   const selectedButton = selected?.type === "button" ? selected : null;
   const selectedImage = selected?.type === "image" ? selected : null;
@@ -537,7 +555,16 @@ export function AboutPageCanvasEditor({
         <section className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Selected layer</h3>
-            {selected ? <Button type="button" size="sm" variant="destructive" onClick={removeSelected}>Delete</Button> : null}
+            {selected ? (
+              <div className="flex gap-1">
+                <Button type="button" size="sm" variant="outline" onClick={duplicateSelected}>
+                  Duplicate
+                </Button>
+                <Button type="button" size="sm" variant="destructive" onClick={removeSelected}>
+                  Delete
+                </Button>
+              </div>
+            ) : null}
           </div>
           {selected ? (
             <>

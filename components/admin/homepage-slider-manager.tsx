@@ -148,6 +148,12 @@ function createLayerId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+function sliderLayerLabel(element: SliderCanvasElement) {
+  if (element.type === "image") return element.alt || "Image";
+  if (element.type === "button") return `Button: ${element.content || "Button"}`;
+  return element.content || "Text";
+}
+
 export function HomepageSliderManager() {
   const [slides, setSlides] = useState<Slider[]>([]);
   const [products, setProducts] = useState<ProductImage[]>([]);
@@ -166,10 +172,13 @@ export function HomepageSliderManager() {
   const dragRef = useRef<{
     id: string;
     pointerId: number;
+    mode: "move" | "resize";
     startX: number;
     startY: number;
     x: number;
     y: number;
+    width: number;
+    height: number;
   } | null>(null);
 
   useEffect(() => {
@@ -287,13 +296,14 @@ export function HomepageSliderManager() {
     }
     if (
       draft.canvas_elements.some(
-        (element) => element.type === "image" && !element.src.trim()
+        (element) =>
+          element.type === "image" && element.visible && !element.src.trim()
       )
     ) {
-      setError("Choose an image for each image layer or delete the empty layer.");
+      setError("Choose an image for each visible image layer or hide/delete that layer.");
       return;
     }
-    if (!imageSrc && draft.canvas_elements.length === 0) {
+    if (!imageSrc && !draft.canvas_elements.some((element) => element.visible)) {
       setError("Add at least one image, text layer, or button to this banner.");
       return;
     }
@@ -420,6 +430,9 @@ export function HomepageSliderManager() {
       width: 14,
       height: 76,
       fit: "contain",
+      rotation: 0,
+      opacity: 100,
+      visible: true,
     };
     setDraft((current) =>
       current
@@ -462,6 +475,9 @@ export function HomepageSliderManager() {
       fontFamily: "sans",
       fontWeight: "normal",
       align: "left",
+      rotation: 0,
+      opacity: 100,
+      visible: true,
     };
     setDraft((current) =>
       current
@@ -486,6 +502,9 @@ export function HomepageSliderManager() {
       width: 14,
       height: 76,
       fit: "contain",
+      rotation: 0,
+      opacity: 100,
+      visible: true,
     };
     setDraft((current) =>
       current
@@ -508,6 +527,9 @@ export function HomepageSliderManager() {
       fontSize: 17,
       textColor: "#FFFFFF",
       backgroundColor: "#D7192D",
+      rotation: 0,
+      opacity: 100,
+      visible: true,
     };
     setDraft((current) =>
       current
@@ -528,12 +550,61 @@ export function HomepageSliderManager() {
           }
         : current
     );
-    setSelectedLayerId(null);
+    setSelectedLayerId((current) => (current === id ? null : current));
+  }
+
+  function duplicateCanvasLayer(id: string) {
+    const element = draft?.canvas_elements.find((layer) => layer.id === id);
+    if (!element) return;
+    const copy: SliderCanvasElement = {
+      ...element,
+      id: createLayerId(),
+      x: Math.min(100 - element.width, element.x + 3),
+      y:
+        element.type === "text"
+          ? Math.min(100, element.y + 3)
+          : Math.min(100 - element.height, element.y + 3),
+    };
+    setDraft((current) =>
+      current
+        ? { ...current, canvas_elements: [...current.canvas_elements, copy] }
+        : current
+    );
+    setSelectedLayerId(copy.id);
+  }
+
+  function moveCanvasLayerOrder(id: string, direction: -1 | 1) {
+    setDraft((current) => {
+      if (!current) return current;
+      const index = current.canvas_elements.findIndex((layer) => layer.id === id);
+      const nextIndex = index + direction;
+      if (
+        index < 0 ||
+        nextIndex < 0 ||
+        nextIndex >= current.canvas_elements.length
+      ) {
+        return current;
+      }
+      const canvasElements = [...current.canvas_elements];
+      [canvasElements[index], canvasElements[nextIndex]] = [
+        canvasElements[nextIndex],
+        canvasElements[index],
+      ];
+      return { ...current, canvas_elements: canvasElements };
+    });
+  }
+
+  function toggleCanvasLayerVisibility(id: string) {
+    updateCanvasLayer(id, (element) => ({
+      ...element,
+      visible: !element.visible,
+    }));
   }
 
   function startDragging(
-    event: ReactPointerEvent<HTMLDivElement>,
-    element: SliderCanvasElement
+    event: ReactPointerEvent<HTMLElement>,
+    element: SliderCanvasElement,
+    mode: "move" | "resize"
   ) {
     const stage = event.currentTarget.closest<HTMLElement>("[data-slider-canvas]");
     if (!stage) return;
@@ -541,10 +612,13 @@ export function HomepageSliderManager() {
     dragRef.current = {
       id: element.id,
       pointerId: event.pointerId,
+      mode,
       startX: event.clientX,
       startY: event.clientY,
       x: element.x,
       y: element.y,
+      width: element.width,
+      height: element.type === "text" ? 0 : element.height,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
     setSelectedLayerId(element.id);
@@ -552,7 +626,7 @@ export function HomepageSliderManager() {
     event.stopPropagation();
   }
 
-  function moveCanvasLayer(event: ReactPointerEvent<HTMLDivElement>) {
+  function moveCanvasLayer(event: ReactPointerEvent<HTMLElement>) {
     const drag = dragRef.current;
     const stage = event.currentTarget.closest<HTMLElement>("[data-slider-canvas]");
     if (!drag || drag.pointerId !== event.pointerId || !stage) return;
@@ -561,14 +635,23 @@ export function HomepageSliderManager() {
     if (!bounds.width || !bounds.height) return;
     const deltaX = ((event.clientX - drag.startX) / bounds.width) * 100;
     const deltaY = ((event.clientY - drag.startY) / bounds.height) * 100;
-    updateCanvasLayer(drag.id, (element) => ({
-      ...element,
-      x: Math.max(0, Math.min(100 - element.width, drag.x + deltaX)),
-      y:
-        element.type === "text"
-          ? Math.max(0, Math.min(100, drag.y + deltaY))
-          : Math.max(0, Math.min(100 - element.height, drag.y + deltaY)),
-    }));
+    updateCanvasLayer(drag.id, (element) => {
+      if (drag.mode === "resize" && element.type !== "text") {
+        return {
+          ...element,
+          width: Math.max(1, Math.min(100 - element.x, drag.width + deltaX)),
+          height: Math.max(1, Math.min(100 - element.y, drag.height + deltaY)),
+        };
+      }
+      return {
+        ...element,
+        x: Math.max(0, Math.min(100 - element.width, drag.x + deltaX)),
+        y:
+          element.type === "text"
+            ? Math.max(0, Math.min(100, drag.y + deltaY))
+            : Math.max(0, Math.min(100 - element.height, drag.y + deltaY)),
+      };
+    });
   }
 
   function stopDragging() {
@@ -581,24 +664,42 @@ export function HomepageSliderManager() {
     value: number
   ) {
     updateCanvasLayer(id, (element) => {
+      const safeValue = Number.isFinite(value) ? value : 0;
       if (key === "x") {
-        return { ...element, x: Math.max(0, Math.min(100 - element.width, value)) };
+        return { ...element, x: Math.max(0, Math.min(100 - element.width, safeValue)) };
       }
       if (key === "y") {
         const maxY = element.type === "text" ? 100 : 100 - element.height;
-        return { ...element, y: Math.max(0, Math.min(maxY, value)) };
+        return { ...element, y: Math.max(0, Math.min(maxY, safeValue)) };
       }
       if (key === "width") {
-        return { ...element, width: Math.max(1, Math.min(100 - element.x, value)) };
+        return { ...element, width: Math.max(1, Math.min(100 - element.x, safeValue)) };
       }
       if (key === "height" && element.type !== "text") {
-        return { ...element, height: Math.max(1, Math.min(100 - element.y, value)) };
+        return { ...element, height: Math.max(1, Math.min(100 - element.y, safeValue)) };
       }
       if (key === "fontSize" && element.type !== "image") {
-        return { ...element, fontSize: Math.max(8, Math.min(160, value)) };
+        const maxFontSize = element.type === "button" ? 60 : 160;
+        return {
+          ...element,
+          fontSize: Math.max(8, Math.min(maxFontSize, safeValue)),
+        };
       }
       return element;
     });
+  }
+
+  function updateLayerTransform(
+    id: string,
+    key: "rotation" | "opacity",
+    value: number
+  ) {
+    const safeValue = Number.isFinite(value) ? value : 0;
+    updateCanvasLayer(id, (element) =>
+      key === "rotation"
+        ? { ...element, rotation: Math.max(-180, Math.min(180, safeValue)) }
+        : { ...element, opacity: Math.max(0, Math.min(100, safeValue)) }
+    );
   }
 
   const activeLayer = draft?.canvas_elements.find(
@@ -704,12 +805,17 @@ export function HomepageSliderManager() {
                         }}
                       />
                     ) : null}
-                    {draft.canvas_elements.map((element) => {
+                    {draft.canvas_elements.map((element, index) => {
+                      if (!element.visible) return null;
                       const selected = element.id === selectedLayerId;
                       const layerStyle = {
                         left: `${element.x}%`,
                         top: `${element.y}%`,
                         width: `${element.width}%`,
+                        opacity: element.opacity / 100,
+                        transform: `rotate(${element.rotation}deg)`,
+                        transformOrigin: "center",
+                        zIndex: index + 10,
                         ...(element.type === "text"
                           ? { fontSize: `${(element.fontSize / 1024) * 100}cqw` }
                           : { height: `${element.height}%` }),
@@ -718,11 +824,14 @@ export function HomepageSliderManager() {
                       return (
                         <div
                           key={element.id}
-                          onPointerDown={(event) => startDragging(event, element)}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Select ${sliderLayerLabel(element)}`}
+                          onPointerDown={(event) => startDragging(event, element, "move")}
                           onPointerMove={moveCanvasLayer}
                           onPointerUp={stopDragging}
                           onPointerCancel={stopDragging}
-                          className={`absolute z-10 ${
+                          className={`absolute ${
                             selected
                               ? "outline-2 outline-offset-2 outline-blue-500"
                               : "outline-1 outline-transparent hover:outline-blue-300"
@@ -786,30 +895,91 @@ export function HomepageSliderManager() {
                               {element.content}
                             </div>
                           )}
+                          {element.type !== "text" ? (
+                            <button
+                              type="button"
+                              aria-label={`Resize ${sliderLayerLabel(element)}`}
+                              onPointerDown={(event) =>
+                                startDragging(event, element, "resize")
+                              }
+                              onPointerMove={moveCanvasLayer}
+                              onPointerUp={stopDragging}
+                              onPointerCancel={stopDragging}
+                              className="absolute -bottom-2 -right-2 size-3.5 touch-none rounded-sm border-2 border-white bg-blue-500 shadow"
+                              style={{ cursor: "nwse-resize" }}
+                            />
+                          ) : null}
                         </div>
                       );
                     })}
                   </div>
                   <div className="space-y-2 rounded-lg border border-[#eadfce] bg-[#faf6ef] p-3">
-                    <h3 className="text-sm font-semibold text-[#2b2118]">Layers</h3>
-                    {draft.canvas_elements.map((element) => (
-                      <button
-                        key={element.id}
-                        type="button"
-                        onClick={() => setSelectedLayerId(element.id)}
-                        className={`block w-full truncate rounded-md border px-3 py-2 text-left text-sm ${
-                          selectedLayerId === element.id
-                            ? "border-[#d0122d] bg-white text-[#9b1020]"
-                            : "border-transparent text-zinc-600 hover:bg-white"
-                        }`}
-                      >
-                        {element.type === "image"
-                          ? element.alt || "Image"
-                          : element.type === "button"
-                            ? `Button: ${element.content}`
-                            : element.content || "Text"}
-                      </button>
-                    ))}
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-semibold text-[#2b2118]">Layers</h3>
+                      <span className="text-xs text-zinc-500">
+                        {draft.canvas_elements.length}
+                      </span>
+                    </div>
+                    <div className="max-h-64 space-y-1 overflow-y-auto">
+                      {[...draft.canvas_elements].reverse().map((element) => (
+                        <div
+                          key={element.id}
+                          className={`flex items-center gap-1 rounded-md border p-1 ${
+                            selectedLayerId === element.id
+                              ? "border-blue-500 bg-white"
+                              : "border-transparent hover:bg-white"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSelectedLayerId(element.id)}
+                            className="min-w-0 flex-1 truncate px-1 text-left text-xs text-zinc-700"
+                          >
+                            {element.type} · {sliderLayerLabel(element)}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`${element.visible ? "Hide" : "Show"} ${sliderLayerLabel(element)}`}
+                            onClick={() => toggleCanvasLayerVisibility(element.id)}
+                            className="rounded px-1.5 py-1 text-[10px] text-zinc-600 hover:bg-zinc-100"
+                          >
+                            {element.visible ? "Hide" : "Show"}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${sliderLayerLabel(element)} forward`}
+                            onClick={() => moveCanvasLayerOrder(element.id, 1)}
+                            className="rounded px-1.5 py-1 text-[10px] text-zinc-600 hover:bg-zinc-100"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${sliderLayerLabel(element)} backward`}
+                            onClick={() => moveCanvasLayerOrder(element.id, -1)}
+                            className="rounded px-1.5 py-1 text-[10px] text-zinc-600 hover:bg-zinc-100"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Duplicate ${sliderLayerLabel(element)}`}
+                            onClick={() => duplicateCanvasLayer(element.id)}
+                            className="rounded px-1.5 py-1 text-[10px] text-zinc-600 hover:bg-zinc-100"
+                          >
+                            Copy
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${sliderLayerLabel(element)}`}
+                            onClick={() => deleteCanvasLayer(element.id)}
+                            className="rounded px-1.5 py-1 text-[10px] text-red-700 hover:bg-red-50"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                     {draft.canvas_elements.length === 0 ? (
                       <p className="text-sm text-zinc-500">No layers added yet.</p>
                     ) : null}
@@ -849,9 +1019,19 @@ export function HomepageSliderManager() {
 
                   {activeLayer ? (
                     <section className="space-y-3 rounded-lg border border-[#eadfce] bg-[#faf6ef] p-3">
-                      <h3 className="text-sm font-semibold text-[#2b2118]">
-                        Edit selected layer
-                      </h3>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-[#2b2118]">
+                          Edit selected layer
+                        </h3>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => duplicateCanvasLayer(activeLayer.id)}
+                        >
+                          Duplicate
+                        </Button>
+                      </div>
                       {activeLayer.type === "text" ? (
                         <>
                           <label className="block space-y-1.5">
@@ -1141,6 +1321,28 @@ export function HomepageSliderManager() {
                           }
                         />
                       ) : null}
+                      <div className="grid grid-cols-2 gap-2">
+                        <NumberControl
+                          id="layer-rotation"
+                          label="Rotation (°)"
+                          min={-180}
+                          max={180}
+                          value={activeLayer.rotation}
+                          onChange={(value) =>
+                            updateLayerTransform(activeLayer.id, "rotation", value)
+                          }
+                        />
+                        <NumberControl
+                          id="layer-opacity"
+                          label="Opacity (%)"
+                          min={0}
+                          max={100}
+                          value={activeLayer.opacity}
+                          onChange={(value) =>
+                            updateLayerTransform(activeLayer.id, "opacity", value)
+                          }
+                        />
+                      </div>
                       <Button
                         type="button"
                         variant="outline"

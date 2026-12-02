@@ -8,6 +8,7 @@ import Link from "next/link";
 import Image from "@/components/media-image";
 import { NavigationMenuIcon } from "@/components/navigation-menu-icon";
 import type { NavigationPopupContent } from "@/lib/navigation-menu-content";
+import { brandPageHref } from "@/lib/site";
 
 const heroBottlePositions = [
   "bottom-0 left-[2%] h-[78%] w-[18%]",
@@ -17,6 +18,32 @@ const heroBottlePositions = [
   "top-0 left-[67%] h-[89%] w-[17%]",
   "top-0 right-0 h-[92%] w-[17%]",
 ] as const;
+
+export function OrsaDrinksLogoLink({
+  onNavigate,
+  className,
+}: {
+  onNavigate?: () => void;
+  className: string;
+}) {
+  return (
+    <Link
+      href={brandPageHref("ORSA Drinks")}
+      onClick={onNavigate}
+      aria-label="View ORSA Drinks"
+      className={className}
+    >
+      <Image
+        src="/images/brand-orsa-drinks.png"
+        alt="ORSA Drinks"
+        width={1897}
+        height={768}
+        sizes="(min-width: 1280px) 20vw, 75vw"
+        className="h-auto w-full object-contain"
+      />
+    </Link>
+  );
+}
 
 export function FlavourMenu({
   content,
@@ -54,24 +81,11 @@ export function FlavourMenu({
           </ul>
         </section>
 
-        <section className="lg:border-r lg:border-[#f3b9c0] lg:px-9">
-          <h2 className="border-b border-[#f0a3ae] pb-2 text-[15px] font-bold uppercase text-[#D7192D] sm:text-[16px]">
-            {content.exploreHeading}
-          </h2>
-          <ul className="mt-1">
-            {content.exploreLinks.map((item, index) => (
-              <li key={`${item.href}-${index}`}>
-                <Link
-                  href={item.href}
-                  onClick={onNavigate}
-                  className="group flex items-center justify-between gap-3 py-2 text-[15px] font-medium text-[#29282d] transition-colors hover:text-[#D7192D] sm:text-[16px]"
-                >
-                  {item.label}
-                  <ChevronRight className="size-4 shrink-0 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <section className="flex items-center justify-center lg:border-r lg:border-[#f3b9c0] lg:px-6">
+          <OrsaDrinksLogoLink
+            onNavigate={onNavigate}
+            className="flex w-full max-w-[300px] items-center justify-center rounded-xl border border-[#f5b5c0] bg-white/80 p-5 transition hover:shadow-md"
+          />
         </section>
 
         <section className="relative isolate flex min-h-[330px] items-center overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#fff5f6_5%,#f8d3d9_55%,#fff5f6_100%)] lg:ml-8 lg:min-h-0 lg:rounded-none">

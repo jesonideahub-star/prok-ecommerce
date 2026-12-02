@@ -1,50 +1,53 @@
+type SliderCanvasBase = {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  rotation: number;
+  opacity: number;
+  visible: boolean;
+};
+
 export type SliderCanvasElement =
   | {
-      id: string;
       type: "text";
       content: string;
-      x: number;
-      y: number;
-      width: number;
       fontSize: number;
       color: string;
       fontFamily: "serif" | "sans";
       fontWeight: "normal" | "bold";
       align: "left" | "center" | "right";
-    }
+    } & SliderCanvasBase
   | {
-      id: string;
       type: "image";
       src: string;
       alt: string;
-      x: number;
-      y: number;
-      width: number;
       height: number;
       fit: "contain" | "cover";
-    }
-  | {
-      id: string;
+    } & SliderCanvasBase
+  | ({
       type: "button";
       content: string;
       href: string;
-      x: number;
-      y: number;
-      width: number;
       height: number;
       fontSize: number;
       textColor: string;
       backgroundColor: string;
-    };
+    } & SliderCanvasBase);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function boundedNumber(value: unknown, fallback: number, max: number) {
+function boundedNumber(
+  value: unknown,
+  fallback: number,
+  min: number,
+  max: number
+) {
   const parsed = Number(value);
   return Number.isFinite(parsed)
-    ? Math.min(max, Math.max(0, parsed))
+    ? Math.min(max, Math.max(min, parsed))
     : fallback;
 }
 
@@ -109,21 +112,24 @@ export function parseSliderCanvasElements(value: unknown): SliderCanvasElement[]
   if (!Array.isArray(value)) return [];
 
   return value.filter(isSliderCanvasElement).map((element) => {
-    const x = boundedNumber(element.x, 0, 99);
-    const y = boundedNumber(element.y, 0, 99);
+    const x = boundedNumber(element.x, 0, 0, 99);
+    const y = boundedNumber(element.y, 0, 0, 99);
     const position = {
       x,
       y,
-      width: boundedNumber(element.width, 1, 100 - x),
+      width: boundedNumber(element.width, 1, 1, 100 - x),
+      rotation: boundedNumber(element.rotation, 0, -180, 180),
+      opacity: boundedNumber(element.opacity, 100, 0, 100),
+      visible: typeof element.visible === "boolean" ? element.visible : true,
     };
 
     if (element.type === "image" || element.type === "button") {
       return {
         ...element,
         ...position,
-        height: boundedNumber(element.height, 1, 100 - y),
+        height: boundedNumber(element.height, 1, 1, 100 - y),
         ...(element.type === "button"
-          ? { fontSize: boundedNumber(element.fontSize, 18, 60) }
+          ? { fontSize: boundedNumber(element.fontSize, 18, 8, 60) }
           : {}),
       };
     }
@@ -131,7 +137,7 @@ export function parseSliderCanvasElements(value: unknown): SliderCanvasElement[]
     return {
       ...element,
       ...position,
-      fontSize: boundedNumber(element.fontSize, 24, 160),
+      fontSize: boundedNumber(element.fontSize, 24, 8, 160),
     };
   });
 }

@@ -1,8 +1,9 @@
 export type AdPlacement = "header" | "home" | "infeed" | "article" | "footer";
 
+const adsenseClient = "ca-pub-5885154240178213";
+
 export function getAdsenseClient() {
-  const value = process.env.NEXT_PUBLIC_ADSENSE_CLIENT?.trim() ?? "";
-  return value.startsWith("ca-pub-") ? value : "";
+  return process.env.NODE_ENV === "production" ? adsenseClient : "";
 }
 
 export function getAdsenseSlot(placement: AdPlacement) {

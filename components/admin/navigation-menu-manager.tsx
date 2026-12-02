@@ -403,11 +403,13 @@ export function NavigationMenuManager({ menuKey }: { menuKey: NavigationMenuKey 
                 value={content.categoriesHeading}
                 onChange={(value) => updateField("categoriesHeading", value)}
               />
-              <TextField
-                label="Explore links heading"
-                value={content.exploreHeading}
-                onChange={(value) => updateField("exploreHeading", value)}
-              />
+              {menuKey === "flavours" ? null : (
+                <TextField
+                  label="Explore links heading"
+                  value={content.exploreHeading}
+                  onChange={(value) => updateField("exploreHeading", value)}
+                />
+              )}
               <TextField
                 label="Featured items heading"
                 value={content.featuredHeading}
@@ -447,36 +449,43 @@ export function NavigationMenuManager({ menuKey }: { menuKey: NavigationMenuKey 
             }
           />
 
-          <NavigationRowsEditor
-            title="Explore links"
-            description="Additional text links shown beside the categories, when used by this popup."
-            items={content.exploreLinks}
-            fields={[
-              { key: "label", label: "Label" },
-              { key: "href", label: "Link" },
-              { key: "slug", label: "Category slug" },
-              { key: "icon", label: "Icon name" },
-            ]}
-            assignedTo={menuKey}
-            onChange={changeExploreLinks}
-            onAdd={() =>
-              updateField("exploreLinks", [
-                ...content.exploreLinks,
-                { label: "", href: "", slug: "", icon: "" },
-              ])
-            }
-            onRemove={(index) =>
-              updateField(
-                "exploreLinks",
-                content.exploreLinks.filter((_, itemIndex) => itemIndex !== index)
-              )
-            }
-            onBusyChange={(busy) =>
-              setPendingUploads((current) =>
-                Math.max(0, current + (busy ? 1 : -1))
-              )
-            }
-          />
+          {menuKey === "flavours" ? (
+            <p className="rounded-xl border border-[#f0dfe2] bg-white p-4 text-sm text-zinc-600">
+              The Flavours popup displays the ORSA Drinks logo in place of
+              Explore links.
+            </p>
+          ) : (
+            <NavigationRowsEditor
+              title="Explore links"
+              description="Additional text links shown beside the categories, when used by this popup."
+              items={content.exploreLinks}
+              fields={[
+                { key: "label", label: "Label" },
+                { key: "href", label: "Link" },
+                { key: "slug", label: "Category slug" },
+                { key: "icon", label: "Icon name" },
+              ]}
+              assignedTo={menuKey}
+              onChange={changeExploreLinks}
+              onAdd={() =>
+                updateField("exploreLinks", [
+                  ...content.exploreLinks,
+                  { label: "", href: "", slug: "", icon: "" },
+                ])
+              }
+              onRemove={(index) =>
+                updateField(
+                  "exploreLinks",
+                  content.exploreLinks.filter((_, itemIndex) => itemIndex !== index)
+                )
+              }
+              onBusyChange={(busy) =>
+                setPendingUploads((current) =>
+                  Math.max(0, current + (busy ? 1 : -1))
+                )
+              }
+            />
+          )}
 
           <NavigationRowsEditor
             title="Hero images"

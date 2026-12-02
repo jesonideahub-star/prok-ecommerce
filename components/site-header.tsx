@@ -19,7 +19,7 @@ import {
 import { BrandsMenu } from "@/components/brands-menu";
 import { CoffeeMenu } from "@/components/coffee-menu";
 import { EspressoMachineMenu } from "@/components/espresso-machine-menu";
-import { FlavourMenu } from "@/components/flavour-menu";
+import { FlavourMenu, OrsaDrinksLogoLink } from "@/components/flavour-menu";
 import { GrinderMenu } from "@/components/grinder-menu";
 import { SiteLogo } from "@/components/site-logo";
 import { Input } from "@/components/ui/input";
@@ -512,16 +512,23 @@ export function SiteHeader() {
                           {link.label}
                         </Link>
                       ))}
-                      {popupContent.exploreLinks.map((link, index) => (
-                        <Link
-                          key={`${link.href}-${index}`}
-                          href={link.href}
-                          className="block py-2 text-sm text-neutral-600"
-                          onClick={close}
-                        >
-                          {link.label}
-                        </Link>
-                      ))}
+                      {menuKey === "flavours" ? (
+                        <OrsaDrinksLogoLink
+                          onNavigate={close}
+                          className="my-2 block w-40 rounded-md border border-[#FCE4E7] bg-white p-2"
+                        />
+                      ) : (
+                        popupContent.exploreLinks.map((link, index) => (
+                          <Link
+                            key={`${link.href}-${index}`}
+                            href={link.href}
+                            className="block py-2 text-sm text-neutral-600"
+                            onClick={close}
+                          >
+                            {link.label}
+                          </Link>
+                        ))
+                      )}
                       {popupContent.featuredItems
                         .filter((featured) => featured.name)
                         .map((featured, index) => (
