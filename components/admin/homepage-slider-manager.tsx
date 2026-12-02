@@ -169,6 +169,8 @@ export function HomepageSliderManager() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const editorRef = useRef<HTMLFormElement>(null);
+  const hasDraft = draft !== null;
   const dragRef = useRef<{
     id: string;
     pointerId: number;
@@ -180,6 +182,14 @@ export function HomepageSliderManager() {
     width: number;
     height: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (!hasDraft) return;
+    const frame = window.requestAnimationFrame(() =>
+      editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    );
+    return () => window.cancelAnimationFrame(frame);
+  }, [hasDraft]);
 
   useEffect(() => {
     let active = true;
@@ -720,7 +730,7 @@ export function HomepageSliderManager() {
         </Button>
       </header>
 
-      {loadError || error ? (
+      {loadError || (error && !draft && !deleteTarget) ? (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {loadError || error}
         </p>
@@ -739,11 +749,12 @@ export function HomepageSliderManager() {
         <>
           {draft ? (
             <form
+              ref={editorRef}
               onSubmit={(event) => {
                 event.preventDefault();
                 void saveSlide(false);
               }}
-              className="space-y-5 rounded-xl border border-[#eadfce] bg-white p-5"
+              className="scroll-mt-6 space-y-5 rounded-xl border border-[#eadfce] bg-white p-5"
             >
               <div>
                 <h2 className="font-serif text-xl text-[#2b2118]">
@@ -753,6 +764,11 @@ export function HomepageSliderManager() {
                   Add layers, drag them into place, and build a complete banner composition.
                 </p>
               </div>
+              {error ? (
+                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {error}
+                </p>
+              ) : null}
 
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.8fr)]">
                 <div className="space-y-4">
@@ -1575,25 +1591,43 @@ export function HomepageSliderManager() {
 
           {deleteTarget ? (
             <div
-              role="alertdialog"
-              aria-labelledby="delete-slider-title"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4"
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
             >
-              <p id="delete-slider-title" className="text-sm text-red-900">
-                Delete “{deleteTarget.title}” permanently?
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={deleting}
-                  onClick={() => setDeleteTarget(null)}
-                >
-                  Cancel
-                </Button>
-                <Button type="button" disabled={deleting} onClick={() => void deleteSlide()}>
-                  {deleting ? "Deleting…" : "Delete"}
-                </Button>
+              <div
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="delete-slider-title"
+                aria-describedby="delete-slider-description"
+                className="w-full max-w-md rounded-xl border border-red-200 bg-white p-5 shadow-xl"
+              >
+                <h2 id="delete-slider-title" className="text-base font-semibold text-red-900">
+                  Delete homepage slider?
+                </h2>
+                <p id="delete-slider-description" className="mt-2 text-sm text-zinc-600">
+                  Delete “{deleteTarget.title}” permanently?
+                </p>
+                {error ? (
+                  <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                    {error}
+                  </p>
+                ) : null}
+                <div className="mt-5 flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={deleting}
+                    onClick={() => setDeleteTarget(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => void deleteSlide()}
+                  >
+                    {deleting ? "Deleting…" : "Delete"}
+                  </Button>
+                </div>
               </div>
             </div>
           ) : null}
