@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 
 import { AdminThumb } from "@/components/admin/admin-thumb";
+import { EntityManager } from "@/components/admin/entity-manager";
 import { MediaPicker } from "@/components/admin/media-picker";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { contentPages } from "@/lib/admin/content-pages";
 import { createClient } from "@/lib/supabase/client";
 
 type HomepageContentSection = {
@@ -203,7 +204,7 @@ export function HomepageContentManager() {
         <h1 className="font-serif text-3xl text-[#2b2118]">Homepage Content</h1>
         <p className="mt-1 text-sm text-zinc-500">
           Edit the Barista Training and Marcafé cards, plus the News &amp; Events
-          heading and description. Manage the story and event cards separately.
+          heading, description, and story cards.
         </p>
       </header>
 
@@ -371,21 +372,13 @@ export function HomepageContentManager() {
           <section className="rounded-xl border border-[#eadfce] bg-white p-4">
             <h2 className="font-semibold text-[#2b2118]">Homepage story cards</h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Published News and Events records appear here. Edit their titles,
-              descriptions, images, visibility, and display order in their managers.
+              Add, edit, or delete the news and event cards shown on the homepage.
+              Published records can include an image, title, description, label,
+              link, visibility, and display order.
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link href="/admin/news" className={buttonVariants({ size: "sm" })}>
-                Manage News
-              </Link>
-              <Link
-                href="/admin/events"
-                className={buttonVariants({ size: "sm", variant: "outline" })}
-              >
-                Manage Events
-              </Link>
-            </div>
           </section>
+          <EntityManager {...contentPages.news} assignedTo="homepage" />
+          <EntityManager {...contentPages.events} assignedTo="homepage" />
         </>
       )}
     </div>

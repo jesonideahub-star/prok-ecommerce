@@ -52,7 +52,7 @@ const nav = [
       { href: "/admin/homepage/sliders", label: "Slider Templates" },
       { href: "/admin/homepage/sections", label: "Sections" },
       { href: "/admin/homepage/categories", label: "Categories" },
-      { href: "/admin/homepage/content", label: "Training, Marcafé & News" },
+      { href: "/admin/homepage/content", label: "News & Events" },
       { href: "/admin/homepage/limited-offer", label: "Limited Offer" },
       { href: "/admin/homepage/images", label: "Images" },
       { href: "/admin/homepage/packages", label: "Packages" },

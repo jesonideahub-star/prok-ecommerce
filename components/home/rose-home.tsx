@@ -1181,29 +1181,50 @@ export function RoseHome() {
       ) : null}
 
       {sectionEnabled("news") && homepageNews.length > 0 ? (
-      <section id="news" className="mx-auto max-w-[1280px] px-4 pb-6 sm:px-6 lg:px-8">
-        <div className="text-center">
-          <h2 className="font-serif text-2xl text-[#D7192D]">{newsSection?.title || "Latest News"}</h2>
-          <p className="text-xs text-[#6f6259]">{newsSection?.description || "Coffee tips, industry insights, and company updates."}</p>
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {homepageNews.map((item) => (
-            <Link key={item.id} href={item.href} className="flex gap-3 rounded-lg bg-white p-3 ring-1 ring-[#FCE4E7]">
-              <div className="relative h-[92px] w-[130px] shrink-0 overflow-hidden rounded-md">
-                <Image src={item.src} alt={item.alt} fill className="object-cover" sizes="130px" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] text-[#6f6259]">{item.date}</p>
-                <h3 className="mt-1 line-clamp-2 text-xs font-semibold leading-4">{item.title}</h3>
-                <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[#6f6259]">
-                  {item.excerpt}
-                </p>
-                <span className="mt-2 block text-[10px] font-semibold text-[#D7192D]">Read More <ChevronRight className="inline size-3" /></span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
+        <section id="news" className="bg-[#fff6f6] px-4 py-10 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1920px]">
+            <header className="text-center">
+              <h2 className="font-serif text-3xl text-[#D7192D] md:text-[2.25rem]">
+                {newsSection?.title || "News & Events"}
+              </h2>
+              <p className="mt-1 text-sm text-[#6f6259] md:text-base">
+                {newsSection?.description || "Latest news on the homepage"}
+              </p>
+            </header>
+            <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+              {homepageNews.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className="group flex min-h-[190px] gap-4 rounded-2xl border border-[#f7d8dc] bg-white p-4 transition-shadow hover:shadow-[0_8px_24px_rgba(108,43,48,.12)]"
+                >
+                  <div className="relative h-[143px] w-[36%] shrink-0 overflow-hidden rounded-xl">
+                    <Image
+                      src={item.src}
+                      alt={item.alt}
+                      fill
+                      className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                      sizes="(min-width: 1024px) 12vw, 36vw"
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col items-start">
+                    <p className="text-sm text-[#6f6259]">{item.date}</p>
+                    <h3 className="mt-1 line-clamp-2 text-base font-semibold leading-snug text-[#2b2118] md:text-lg">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#6f6259]">
+                      {item.excerpt}
+                    </p>
+                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-[#D7192D]">
+                      Read More
+                      <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
       ) : null}
 
     </div>
