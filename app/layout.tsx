@@ -32,9 +32,22 @@ const siteIcon = "/images/pitcorp-favicon.png";
 const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
+  "@id": `${siteContact.website}/#organization`,
   name: siteContact.legalName,
   url: siteContact.website,
-  logo: new URL(siteLogo, siteContact.website).toString(),
+  logo: new URL(siteIcon, siteContact.website).toString(),
+  image: new URL(siteLogo, siteContact.website).toString(),
+  telephone: siteContact.phones,
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: "Unit 112 GF Goldwin Bldg., Quirino Avenue",
+    addressLocality: "Davao City",
+    addressCountry: "PH",
+  },
+  areaServed: {
+    "@type": "Country",
+    name: "Philippines",
+  },
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -92,13 +105,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col bg-[#fff6ee]">
         {children}
-        <Script
-          id="organization-schema"
+        <script
           type="application/ld+json"
-          strategy="beforeInteractive"
-        >
-          {JSON.stringify(organizationSchema)}
-        </Script>
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(organizationSchema).replace(/</g, "\\u003c"),
+          }}
+        />
         <Script id="consent-boot" strategy="beforeInteractive">
           {consentBootScript}
         </Script>
