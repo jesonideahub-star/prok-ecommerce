@@ -103,6 +103,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} h-full scroll-smooth antialiased`}
     >
+      <head>
+        {showAds ? (
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
+            crossOrigin="anonymous"
+          />
+        ) : null}
+      </head>
       <body className="flex min-h-full flex-col bg-[#fff6ee]">
         {children}
         <script
@@ -114,15 +123,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <Script id="consent-boot" strategy="beforeInteractive">
           {consentBootScript}
         </Script>
-        {showAds ? (
-          <Script
-            id="adsense"
-            async
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
-            crossOrigin="anonymous"
-            strategy="afterInteractive"
-          />
-        ) : null}
       </body>
     </html>
   );
