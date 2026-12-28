@@ -117,6 +117,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {showAds ? (
           <Script
             id="adsense"
+            async
             src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
             crossOrigin="anonymous"
             strategy="afterInteractive"
